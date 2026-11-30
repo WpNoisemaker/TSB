@@ -1,0 +1,31 @@
+# TSB Card website (WordPress)
+
+The marketing site and order flow for TSB Card. The app itself is a separate PWA (Vercel + Supabase); this site links to it and never implements it.
+
+```
+wordpress/tsb-theme   Hand-built theme, no page builder, no jQuery
+wordpress/tsb-core    Plugin: prices & links in one place, order intake into WooCommerce, page setup
+```
+
+## Run it locally
+
+```bash
+npx @wordpress/env start      # http://localhost:8888  (admin / password)
+```
+
+Activating **TSB Core** creates the pages (Home, Cards, Email, The app, Order, Sign in, Affiliates, About, Delivery, Privacy, Terms), sets Home as the front page, and creates the two WooCommerce products. Set permalinks to "Post name".
+
+## Going live
+
+1. Install WooCommerce and the official **Paystack WooCommerce** plugin; add Paystack keys in WooCommerce → Settings → Payments (keys never go in this repo).
+2. Upload `tsb-core` and `tsb-theme`, activate both.
+3. **Settings → TSB Card**: prices, pack sizes, delivery days, web app URL, WhatsApp number, email domain, optional Adobe Fonts kit ID for Halyard Display (falls back to Instrument Sans).
+
+## How it fits together
+
+- **Prices are set once** in Settings → TSB Card. The theme reads them, the Woo products follow them, and the app reads the same values from `GET /wp-json/tsb/v1/catalog`.
+- **Ordering**: `/order` is four steps for Premium, three for Pro. It posts to `POST /wp-json/tsb/v1/order`, which creates a pending WooCommerce order (printed details, email handle, brand brief and uploads saved on the order) and sends the customer to Woo's pay page. State survives a refresh.
+- **Admin**: each order shows the card details, brand files and a "Send proof on WhatsApp" button. Extra statuses: Proof sent → Changes requested → Approved → Printing → Shipped → Delivered.
+- **Email offer**: Pro gets `name@tsbcard.io` (used in the app, incoming mail forwarded to Gmail/Yahoo, webmail-backed). Premium connects an existing mailbox from any provider and uses `you@theirdomain`. The site only collects the preferred handle; mailbox provisioning belongs to the app/back end.
+- **Referrals**: `?ref=HANDLE` sets a 30-day cookie, saved on the order.
+- Card pages (`/c/…`) and shared stories (`/n/…`) are served by the app back end, not WordPress.

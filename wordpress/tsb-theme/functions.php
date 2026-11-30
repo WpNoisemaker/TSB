@@ -1,0 +1,190 @@
+<?php
+/**
+ * TSB theme. Hand-built, no page builder, no jQuery.
+ * Prices and links come from the TSB Core plugin (Settings → TSB Card), never from this theme.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+add_action(
+	'after_setup_theme',
+	function () {
+		add_theme_support( 'title-tag' );
+		add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) );
+		add_theme_support( 'woocommerce' );
+	}
+);
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		$v = wp_get_theme()->get( 'Version' );
+		wp_enqueue_style( 'tsb-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap', array(), null );
+		$kit = tsb_opt( 'adobe_kit' );
+		if ( $kit ) {
+			wp_enqueue_style( 'tsb-halyard', 'https://use.typekit.net/' . rawurlencode( $kit ) . '.css', array(), null );
+		}
+		wp_enqueue_style( 'tsb', get_theme_file_uri( 'assets/css/main.css' ), array(), $v );
+		wp_enqueue_script( 'tsb', get_theme_file_uri( 'assets/js/main.js' ), array(), $v, array( 'strategy' => 'defer' ) );
+
+		if ( is_page( 'order' ) ) {
+			wp_enqueue_script( 'tsb-order', get_theme_file_uri( 'assets/js/order.js' ), array(), $v, array( 'strategy' => 'defer' ) );
+			wp_localize_script(
+				'tsb-order',
+				'TSB_ORDER',
+				array(
+					'catalog'  => tsb_cat(),
+					'endpoint' => esc_url_raw( rest_url( 'tsb/v1/order' ) ),
+					'nonce'    => wp_create_nonce( 'wp_rest' ),
+				)
+			);
+		}
+
+		// Marketing pages don't need WooCommerce's scripts and styles.
+		if ( function_exists( 'is_woocommerce' ) && ! is_woocommerce() && ! is_cart() && ! is_checkout() && ! is_account_page() ) {
+			wp_dequeue_script( 'wc-cart-fragments' );
+			wp_dequeue_style( 'woocommerce-general' );
+			wp_dequeue_style( 'woocommerce-layout' );
+			wp_dequeue_style( 'woocommerce-smallscreen' );
+			wp_dequeue_style( 'wc-blocks-style' );
+		}
+		wp_dequeue_style( 'wp-block-library' );
+		wp_dequeue_style( 'global-styles' );
+	},
+	20
+);
+
+add_action(
+	'wp_head',
+	function () {
+		echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' . "\n";
+		echo '<meta name="theme-color" content="#0D0E11">' . "\n";
+		if ( is_front_page() ) {
+			echo '<meta name="description" content="TSB Card: a card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once.">' . "\n";
+		}
+	},
+	1
+);
+
+/* ---------- Catalog helpers (read from TSB Core) ---------- */
+
+function tsb_cat(): array {
+	return function_exists( 'tsb_catalog' ) ? tsb_catalog() : array();
+}
+
+function tsb_opt( string $key ): string {
+	return function_exists( 'tsb_settings' ) ? (string) ( tsb_settings()[ $key ] ?? '' ) : '';
+}
+
+/** Price for 'pro' | 'premium' | 'upgrade' | 'credit' | 'pro_reorder' | 'premium_reorder'. */
+function tsb_price( string $what ): string {
+	$c = tsb_cat();
+	if ( ! $c ) {
+		return '';
+	}
+	$n = match ( $what ) {
+		'upgrade'         => $c['upgrade']['price'],
+		'credit'          => $c['upgrade']['credit'],
+		'pro_reorder'     => $c['tiers']['pro']['reorder_price'],
+		'premium_reorder' => $c['tiers']['premium']['reorder_price'],
+		default           => $c['tiers'][ $what ]['price'] ?? 0,
+	};
+	return '₦' . number_format( (int) $n );
+}
+
+function tsb_pack( string $tier ): int {
+	return (int) ( tsb_cat()['tiers'][ $tier ]['pack_size'] ?? 0 );
+}
+
+/** "7–9" */
+function tsb_days( string $tier ): string {
+	$d = tsb_cat()['tiers'][ $tier ]['delivery_days'] ?? array();
+	return $d ? $d[0] . '–' . $d[1] : '';
+}
+
+function tsb_link( string $what ): string {
+	return (string) ( tsb_cat()['links'][ $what ] ?? '' );
+}
+
+function tsb_email_domain(): string {
+	return (string) ( tsb_cat()['email']['pro_domain'] ?? 'tsbcard.io' );
+}
+
+function tsb_url( string $slug ): string {
+	return home_url( '/' . trim( $slug, '/' ) . ( str_contains( $slug, '#' ) ? '' : '/' ) );
+}
+
+/* ---------- Small view helpers ---------- */
+
+/** The logo: "TSB" with the gold bracket. */
+function tsb_logo( string $tone = 'dark' ): string {
+	return '<span class="logo logo--' . esc_attr( $tone ) . '" aria-label="TSB">TSB<i aria-hidden="true"></i></span>';
+}
+
+/**
+ * A card, drawn in CSS.
+ * $tier: pro | premium. $o: name, role, org, city, back (bool), layout, finish.
+ */
+function tsb_card( string $tier = 'pro', array $o = array() ): string {
+	$o = array_merge(
+		array(
+			'name'   => 'pro' === $tier ? 'Adaeze Okafor' : 'Mrs Adaeze Okafor',
+			'role'   => 'pro' === $tier ? 'Lead Consultant' : 'Founder & Lead Consultant',
+			'org'    => 'Greenfield Consulting',
+			'city'   => 'Abuja',
+			'back'   => false,
+			'layout' => 'horizontal',
+			'finish' => 'pro' === $tier ? 'black' : 'colour',
+			'class'  => '',
+		),
+		$o
+	);
+	$cls = sprintf( 'card card--%s card--%s card--%s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : '' );
+	ob_start();
+	?>
+	<div class="<?php echo esc_attr( trim( $cls . ' ' . $o['class'] ) ); ?>" aria-hidden="true">
+		<?php if ( $o['back'] ) : ?>
+			<span class="card__qr"></span>
+			<span class="card__lockup">TSB<i></i></span>
+		<?php else : ?>
+			<span class="card__top"><span class="card__mark">GC</span><span class="card__org" data-bind="org"><?php echo esc_html( $o['org'] ); ?></span><span class="card__city" data-bind="city"><?php echo esc_html( $o['city'] ); ?></span></span>
+			<span class="card__bottom"><span class="card__name" data-bind="name"><?php echo esc_html( $o['name'] ); ?></span><span class="card__role" data-bind="role"><?php echo esc_html( $o['role'] ); ?></span></span>
+		<?php endif; ?>
+	</div>
+	<?php
+	return (string) ob_get_clean();
+}
+
+/** Inline icons (stroke, 24 grid). */
+function tsb_icon( string $name, int $size = 18 ): string {
+	$p = array(
+		'check'    => '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+		'x'        => '<path d="M7 7l10 10M17 7L7 17"/>',
+		'user'     => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+		'whatsapp' => '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c.3 2.2 2.3 4.3 4.6 4.8l1.2-1.2 1.7.8c-.2 1-1 1.7-2 1.7C11 15.5 8.5 13 8.4 10.5c0-1 .7-1.8 1.7-2l.8 1.7z"/>',
+		'mail'     => '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3.5 6l8.5 7 8.5-7"/>',
+		'calendar' => '<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+		'download' => '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+		'lock'     => '<rect x="5" y="10.5" width="14" height="10" rx="1"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+		'qr'       => '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+		'truck'    => '<path d="M2.5 6h11v10h-11zM13.5 9.5h4l3 3.5v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+		'forward'  => '<path d="M14 5l6 6-6 6M20 11H9a5 5 0 0 0-5 5v3"/>',
+		'link'     => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+		'menu'     => '<path d="M4 8h16M4 16h16"/>',
+	);
+	return sprintf(
+		'<svg class="icon" width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%2$s</svg>',
+		$size,
+		$p[ $name ] ?? ''
+	);
+}
+
+/** Section heading with the small uppercase label on the left. */
+function tsb_section_head( string $label, string $title, string $lede = '' ): void {
+	printf(
+		'<header class="sec__head"><p class="eyebrow">%s</p><div><h2 class="h2">%s</h2>%s</div></header>',
+		esc_html( $label ),
+		wp_kses_post( $title ),
+		$lede ? '<p class="lede">' . wp_kses_post( $lede ) . '</p>' : ''
+	);
+}

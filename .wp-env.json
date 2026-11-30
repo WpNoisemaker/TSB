@@ -1,0 +1,10 @@
+{
+  "core": null,
+  "phpVersion": "8.3",
+  "plugins": [
+    "https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip",
+    "./wordpress/tsb-core"
+  ],
+  "themes": ["./wordpress/tsb-theme"],
+  "config": { "WP_DEBUG": true }
+}
