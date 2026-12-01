@@ -428,19 +428,20 @@ function Therapy({ toast }: Toast) {
   const [edit, setEdit] = useState<Row | null>(null);
   return (
     <>
-      <Head title="Therapy" sub="Therapists, their weekly times, and booked sessions." right={<button className="btn btn--sm btn--fill" onClick={() => setEdit({ name: '', email: '', credentials: '', bio: '', slots: [], active: true })}><Icon n="plus" s={16} />Add</button>} />
+      <Head title="Therapy" sub="Therapists, their weekly times, booked sessions and withdrawals." right={<button className="btn btn--sm btn--fill" onClick={() => setEdit({ name: '', email: '', credentials: '', bio: '', slots: [], active: true, rate: 0 })}><Icon n="plus" s={16} />Add</button>} />
       {error && <ErrorNote error={error} retry={reload} />}
       {!data && !error && <Skeleton />}
       {data && <>
         <div className="list">
           {data.therapists.map((t: Row) => (
             <button key={t.id} onClick={() => setEdit({ ...t })}>
-              <span className="list__main"><span className="list__t">{t.name}{!t.active && <span className="adm__tag">Off</span>}</span><span className="list__s">{t.credentials} · {(t.slots || []).map((s: Row) => `${DAYS[s.day]} ${s.start}`).join(', ') || 'No times yet'}</span></span>
+              <span className="list__main"><span className="list__t">{t.name}{!t.active && <span className="adm__tag">Off</span>}</span><span className="list__s">{t.rate ? `${naira(t.rate)} a session` : 'No rate set'} · {(t.slots || []).map((s: Row) => `${DAYS[s.day]} ${s.start}`).join(', ') || 'No times yet'}</span></span>
               <Icon n="chev" s={16} />
             </button>
           ))}
           {!data.therapists.length && <Empty title="No therapists yet." />}
         </div>
+        <Payouts rows={data.payouts || []} canPay={!!data.canPay} done={async (m) => { toast(m); await reload(); }} />
         <section className="sec">
           <div className="sec__h"><span className="k">Coming up</span></div>
           <ul className="list">
@@ -464,8 +465,9 @@ function TherapistEditor({ row, close, saved }: { row: Row; close: () => void; s
     <Sheet open onClose={close} label="Therapist">
       <h2 className="h3">{r.id ? r.name : 'Add a therapist'}</h2>
       <div style={{ marginTop: 16 }}>
-        {!r.id && <Field label="Email" hint="They sign in to the app with this email to see their sessions."><input type="email" value={r.email} onChange={(e) => setR({ ...r, email: e.target.value })} /></Field>}
+        {!r.id && <Field label="Email" hint="We email them a link. They sign in with this email and see only their therapist area: sessions, chat, times and earnings. Use an email that isn’t on a member’s card account."><input type="email" value={r.email} onChange={(e) => setR({ ...r, email: e.target.value })} /></Field>}
         <Field label="Name"><input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} /></Field>
+        <Field label="Pay per session (₦)" hint="What they earn for each 50-minute session. A change applies to sessions booked after it."><input inputMode="numeric" value={r.rate ?? 0} onChange={(e) => setR({ ...r, rate: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></Field>
         <Field label="Credentials"><input placeholder="Clinical psychologist · MDCN registered" value={r.credentials} onChange={(e) => setR({ ...r, credentials: e.target.value })} /></Field>
         <Field label="About"><textarea rows={3} value={r.bio} onChange={(e) => setR({ ...r, bio: e.target.value })} /></Field>
         <Field label="Weekly times (Lagos)">
@@ -485,6 +487,41 @@ function TherapistEditor({ row, close, saved }: { row: Row; close: () => void; s
       {err && <p className="err" role="alert">{err}</p>}
       <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={busy} onClick={() => run(async () => { await api('therapist-save', { row: r }); saved(); })}>{busy ? 'Saving' : 'Save'}</button>
     </Sheet>
+  );
+}
+
+/** Therapists ask to withdraw from their app; the owner or an admin pays by bank transfer, then marks it paid here. */
+function Payouts({ rows, canPay, done }: { rows: Row[]; canPay: boolean; done: (m: string) => void }) {
+  const { busy, err, run } = useAction();
+  const open = rows.filter((p) => p.status === 'requested');
+  const past = rows.filter((p) => p.status !== 'requested').slice(0, 8);
+  if (!rows.length) return null;
+  const act = (p: Row, a: 'paid' | 'declined') => run(async () => {
+    const note = a === 'declined' ? prompt('Why? The therapist sees this.') ?? null : '';
+    if (note === null) return;
+    await api('therapy-payout', { id: p.id, act: a, note });
+    done(a === 'paid' ? 'Marked paid. The therapist is notified.' : 'Declined.');
+  });
+  return (
+    <section className="sec">
+      <div className="sec__h"><span className="k">Withdrawals{open.length ? ` · ${open.length} waiting` : ''}</span></div>
+      <ul className="list">
+        {open.map((p) => (
+          <li key={p.id} style={{ flexWrap: 'wrap' }}>
+            <span className="list__main"><span className="list__t">{naira(p.amount)} · {p.therapist_name}</span><span className="list__s">{p.bank?.account_name}, {p.bank?.bank_name} {p.bank?.account_number} · {ago(p.created_at)}</span></span>
+            {canPay && <span style={{ display: 'flex', gap: 6 }}>
+              <button className="btn btn--sm" disabled={busy} onClick={() => act(p, 'declined')}>Decline</button>
+              <button className="btn btn--sm btn--fill" disabled={busy} onClick={() => act(p, 'paid')}>Mark paid</button>
+            </span>}
+          </li>
+        ))}
+        {past.map((p) => (
+          <li key={p.id}><span className="list__main"><span className="list__t">{naira(p.amount)} · {p.therapist_name}</span><span className="list__s">{p.status === 'paid' ? 'Paid' : 'Declined'}{p.note ? ` · ${p.note}` : ''} · {ago(p.created_at)}</span></span></li>
+        ))}
+      </ul>
+      {!canPay && open.length > 0 && <p className="tiny" style={{ marginTop: 8 }}>The owner or an admin pays these and marks them paid.</p>}
+      {err && <p className="err" role="alert">{err}</p>}
+    </section>
   );
 }
 
