@@ -4,22 +4,29 @@ get_header();
 $d = tsb_email_domain();
 ?>
 <section class="hero">
-	<div class="hero__copy">
-		<p class="eyebrow">TSB cards · from <?php echo esc_html( tsb_price( 'pro' ) ); ?> · pay once</p>
-		<h1 class="display">Be <span class="bracket">remembered.</span></h1>
-		<p class="lede">A card you hand over, a page that opens when they scan it, an official email address, and an app that turns every introduction into a relationship. Pay once. It’s yours.</p>
-		<div class="hero__cta">
-			<a class="btn btn--dark" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>">Choose Pro or Premium</a>
-			<a class="btn btn--line" href="#see">See what they’ll see</a>
+	<div class="hero__in">
+		<div class="hero__copy">
+			<div>
+				<p class="eyebrow">TSB cards · from <?php echo esc_html( tsb_price( 'pro' ) ); ?> · pay once</p>
+				<h1 class="display">Be <span class="bracket">remembered.</span></h1>
+				<p class="lede">A card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once. It’s yours.</p>
+			</div>
+			<div>
+				<div class="hero__cta">
+					<a class="btn btn--dark" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>">Choose Pro or Premium</a>
+					<a class="btn btn--line" href="#see">See what they’ll see</a>
+				</div>
+				<p class="small">Pro arrives in <?php echo esc_html( tsb_days( 'pro' ) ); ?> days · Premium in <?php echo esc_html( tsb_days( 'premium' ) ); ?> · The app is included</p>
+			</div>
 		</div>
-		<p class="small">Pro arrives in <?php echo esc_html( tsb_days( 'pro' ) ); ?> days · Premium in <?php echo esc_html( tsb_days( 'premium' ) ); ?> · The app is included</p>
-	</div>
-	<div class="hero__stage">
-		<div class="hero__cards">
-			<?php echo tsb_card( 'premium', array( 'layout' => 'horizontal', 'class' => 'hero__c1' ) ); // phpcs:ignore ?>
-			<?php echo tsb_card( 'pro', array( 'class' => 'hero__c2' ) ); // phpcs:ignore ?>
+		<div class="hero__stage">
+			<div class="hero__cards">
+				<?php echo tsb_flipcard( 'premium', array(), 'hero__c1' ); // phpcs:ignore ?>
+				<?php echo tsb_flipcard( 'premium', array( 'layout' => 'vertical', 'finish' => 'black', 'role' => 'Corporate Communications' ), 'hero__c2' ); // phpcs:ignore ?>
+				<?php echo tsb_flipcard( 'pro', array(), 'hero__c3' ); // phpcs:ignore ?>
+			</div>
+			<p class="hero__cap">TSB Premium · metal · horizontal or vertical &nbsp;·&nbsp; TSB Pro · plastic</p>
 		</div>
-		<p class="hero__cap">TSB Premium · metal · horizontal or vertical &nbsp;·&nbsp; TSB Pro · plastic</p>
 	</div>
 </section>
 

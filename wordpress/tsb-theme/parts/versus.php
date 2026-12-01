@@ -18,7 +18,7 @@ $n = count( $rows );
 	<div class="vs__row vs__row--head" role="row">
 		<span role="columnheader"></span>
 		<span class="vs__reg" role="columnheader"><strong>Regular card</strong><small>Paper, printed by the box</small></span>
-		<span class="vs__tsb" role="columnheader"><?php echo tsb_card( 'premium', array( 'finish' => 'black', 'org' => 'TSB', 'city' => 'Abuja', 'class' => 'card--mini' ) ); // phpcs:ignore ?><strong>TSB Card</strong><small>Pro plastic or Premium steel</small></span>
+		<span class="vs__tsb" role="columnheader"><?php echo tsb_card( 'premium', array( 'finish' => 'black', 'class' => 'card--mini' ) ); // phpcs:ignore ?><strong>TSB Card</strong><small>Pro plastic or Premium steel</small></span>
 	</div>
 	<?php foreach ( $rows as $r ) : ?>
 		<div class="vs__row" role="row">

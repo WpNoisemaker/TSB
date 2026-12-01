@@ -14,11 +14,18 @@
 	<div class="nav__in">
 		<a class="nav__logo" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo tsb_logo(); // phpcs:ignore ?></a>
 		<nav class="nav__links" id="nav-links" aria-label="Main">
-			<a href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>">Cards</a>
-			<a href="<?php echo esc_url( home_url( '/#how' ) ); ?>">How it works</a>
-			<a href="<?php echo esc_url( tsb_url( 'email' ) ); ?>">Email</a>
-			<a href="<?php echo esc_url( tsb_url( 'app' ) ); ?>">The app</a>
-			<a href="<?php echo esc_url( home_url( '/#cases' ) ); ?>">Cases</a>
+			<?php
+			foreach ( array(
+				'Home'         => array( home_url( '/' ), is_front_page() ),
+				'Cards'        => array( tsb_url( 'cards' ), is_page( 'cards' ) ),
+				'How it works' => array( home_url( '/#how' ), false ),
+				'The app'      => array( tsb_url( 'app' ), is_page( 'app' ) ),
+				'Email'        => array( tsb_url( 'email' ), is_page( 'email' ) ),
+				'Cases'        => array( home_url( '/#cases' ), false ),
+			) as $label => $l ) {
+				printf( '<a href="%s"%s>%s</a>', esc_url( $l[0] ), $l[1] ? ' aria-current="page"' : '', esc_html( $label ) );
+			}
+			?>
 			<span class="nav__mobile-extra">
 				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>">Sign in</a>
 				<a href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener">WhatsApp us</a>

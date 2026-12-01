@@ -16,7 +16,7 @@ $premium = 'premium' === $tier;
 	</div>
 	<div class="pack__tray">
 		<div class="pack__slot pack__slot--cards">
-			<?php echo tsb_card( $tier, $premium ? array( 'finish' => 'black', 'org' => 'TSB', 'class' => 'card--stack' ) : array( 'class' => 'card--stack' ) ); // phpcs:ignore ?>
+			<?php echo tsb_card( $tier, $premium ? array( 'finish' => 'black', 'class' => 'card--stack' ) : array( 'class' => 'card--stack' ) ); // phpcs:ignore ?>
 		</div>
 		<div class="pack__slot pack__slot--case"><span class="case case--<?php echo $premium ? 'magnetic' : 'classic'; ?>"><i>TSB</i></span><?php if ( $premium ) : ?><i class="box__ring"></i><?php endif; ?></div>
 		<div class="pack__slot pack__slot--note"><small>Welcome</small><b>Bello, your cards are ready.</b><code>7K2Q-9X4M</code></div>

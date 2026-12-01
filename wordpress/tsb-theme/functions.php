@@ -122,37 +122,81 @@ function tsb_logo( string $tone = 'dark' ): string {
 }
 
 /**
- * A card, drawn in CSS.
- * $tier: pro | premium. $o: name, role, org, city, back (bool), layout, finish.
+ * A card, drawn in CSS, following the TSBCard design: CR80 (85.6 × 54 mm), Pro rounded,
+ * Premium with the clipped top-right corner.
+ * $tier: pro | premium. $o: name, role, org, city, initials, line, back (bool), layout, finish, class.
  */
 function tsb_card( string $tier = 'pro', array $o = array() ): string {
 	$o = array_merge(
 		array(
-			'name'   => 'Bello Habeeb Adeshina',
-			'role'   => 'Digital Solutions Partner',
-			'org'    => 'The Shina Bello',
-			'city'   => 'Abuja',
-			'back'   => false,
-			'layout' => 'horizontal',
-			'finish' => 'pro' === $tier ? 'black' : 'colour',
-			'class'  => '',
+			'name'     => 'Bello Habeeb Adeshina',
+			'role'     => 'pro' === $tier ? 'Project Manager' : 'Head, Corporate Communications',
+			'org'      => 'The Shina Bello',
+			'city'     => 'Abuja',
+			'initials' => 'SB',
+			'line'     => 'pro' === $tier ? 'Save my details, see my work, send me a message.' : 'Our services, client results and a direct line to Bello.',
+			'back'     => false,
+			'layout'   => 'horizontal',
+			'finish'   => 'pro' === $tier ? 'black' : 'colour',
+			'class'    => '',
 		),
 		$o
 	);
-	$cls = sprintf( 'card card--%s card--%s card--%s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : '' );
+	$cls = sprintf( 'card card--%s card--%s card--%s %s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : 'card--front', $o['class'] );
 	ob_start();
 	?>
-	<div class="<?php echo esc_attr( trim( $cls . ' ' . $o['class'] ) ); ?>" aria-hidden="true">
+	<div class="<?php echo esc_attr( trim( $cls ) ); ?>" aria-hidden="true">
 		<?php if ( $o['back'] ) : ?>
-			<span class="card__qr"></span>
-			<span class="card__lockup">TSB<i></i></span>
+			<span class="card__org-sm" data-bind="org"><?php echo esc_html( $o['org'] ); ?></span>
+			<span class="card__line"><?php echo esc_html( $o['line'] ); ?></span>
+			<span class="card__lockup"><span class="card__lk-pro"><small>TSB</small>PRO<i></i></span><span class="card__lk-prem">TSB <em>PREMIUM</em><i></i></span></span>
+			<span class="card__scan"><small>Scan here to contact me</small><?php echo tsb_qr(); // phpcs:ignore ?><small class="card__no">Nº 000214</small></span>
 		<?php else : ?>
-			<span class="card__top"><span class="card__mark">SB</span><span class="card__org" data-bind="org"><?php echo esc_html( $o['org'] ); ?></span><span class="card__city" data-bind="city"><?php echo esc_html( $o['city'] ); ?></span></span>
+			<span class="card__top"><span class="card__mark"><?php echo esc_html( $o['initials'] ); ?></span><span class="card__org" data-bind="org"><?php echo esc_html( $o['org'] ); ?></span><span class="card__city" data-bind="city"><?php echo esc_html( $o['city'] ); ?></span></span>
+			<span class="card__ini"><?php echo esc_html( $o['initials'] ); ?></span>
 			<span class="card__bottom"><span class="card__name" data-bind="name"><?php echo esc_html( $o['name'] ); ?></span><span class="card__role" data-bind="role"><?php echo esc_html( $o['role'] ); ?></span></span>
 		<?php endif; ?>
 	</div>
 	<?php
 	return (string) ob_get_clean();
+}
+
+/** Front and back of one card, flipping on a loop (and on hover/tap). */
+function tsb_flipcard( string $tier, array $o = array(), string $class = '' ): string {
+	$layout = $o['layout'] ?? 'horizontal';
+	return sprintf(
+		'<div class="flip flip--%s %s" tabindex="0" aria-label="%s"><div class="flip__in">%s%s</div></div>',
+		esc_attr( $layout ),
+		esc_attr( $class ),
+		esc_attr( 'TSB ' . ucfirst( $tier ) . ' card, front and back' ),
+		tsb_card( $tier, $o ),
+		tsb_card( $tier, array_merge( $o, array( 'back' => true ) ) )
+	);
+}
+
+/** A QR-looking SVG (decorative; real codes are printed per card). */
+function tsb_qr(): string {
+	static $svg = null;
+	if ( $svg ) {
+		return $svg;
+	}
+	$n    = 25;
+	$seed = 214;
+	$rect = '';
+	$fin  = function ( $x, $y ) {
+		return sprintf( '<path d="M%1$d %2$dh7v7h-7zM%3$d %4$dv5h5v-5z" fill-rule="evenodd"/><rect x="%5$d" y="%6$d" width="3" height="3"/>', $x, $y, $x + 1, $y + 1, $x + 2, $y + 2 );
+	};
+	for ( $y = 0; $y < $n; $y++ ) {
+		for ( $x = 0; $x < $n; $x++ ) {
+			$in_finder = ( $x < 8 && $y < 8 ) || ( $x > 16 && $y < 8 ) || ( $x < 8 && $y > 16 );
+			$seed      = ( $seed * 1103515245 + 12345 ) & 0x7fffffff;
+			if ( ! $in_finder && ( $seed >> 16 ) % 100 < 48 ) {
+				$rect .= "M{$x} {$y}h1v1h-1z";
+			}
+		}
+	}
+	$svg = '<svg class="card__qr" viewBox="-2 -2 29 29" shape-rendering="crispEdges">' . $fin( 0, 0 ) . $fin( 18, 0 ) . $fin( 0, 18 ) . '<path d="' . $rect . '"/></svg>';
+	return $svg;
 }
 
 /** The tsb oil bottle, drawn in CSS. Pro: matte black. Premium: black glass, gold cap. */

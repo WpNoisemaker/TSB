@@ -13,10 +13,10 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 	<div class="onav__in">
 		<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo tsb_logo(); // phpcs:ignore ?></a>
 		<ol class="stepper" aria-label="Order steps">
-			<li data-for="1"><i>1</i>Cards</li>
-			<li data-for="2"><i>2</i>On the card</li>
-			<li data-for="3" class="stepper__brand"><i>3</i>Brand details</li>
-			<li data-for="4"><i>4</i>Delivery &amp; payment</li>
+			<li data-for="1"><button type="button"><i>1</i>Cards</button></li>
+			<li data-for="2"><button type="button"><i>2</i>On the card</button></li>
+			<li data-for="3"><button type="button"><i>3</i>Brand details</button></li>
+			<li data-for="4"><button type="button"><i>4</i>Delivery &amp; payment</button></li>
 		</ol>
 		<a class="nav__util" href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener"><?php echo tsb_icon( 'whatsapp', 16 ); // phpcs:ignore ?><span>Questions? WhatsApp us</span></a>
 	</div>
@@ -110,6 +110,8 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 				<label class="field"><span>City *</span><input name="city" required autocomplete="address-level2"></label>
 				<label class="field"><span>State *</span><input name="state" required autocomplete="address-level1" placeholder="FCT"></label>
 			</div>
+			<p class="label">Check your order</p>
+			<dl class="review" data-review></dl>
 			<div class="eta"><small>Estimated delivery</small><b data-eta>—</b><span data-eta-note></span><?php echo tsb_icon( 'truck', 28 ); // phpcs:ignore ?></div>
 			<p class="hint">You’ll pay on the next screen by card, bank transfer or USSD.</p>
 			<label class="confirm"><input type="checkbox" name="confirm" required> I’ve checked what goes on my cards. Printed details can’t change after printing.</label>
@@ -133,6 +135,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 		</dl>
 		<p class="summary__eta"><?php echo tsb_icon( 'truck', 16 ); // phpcs:ignore ?><span data-sum-eta>—</span></p>
 		<button class="btn btn--dark btn--block" type="submit" data-next>Continue</button>
+		<button class="btn btn--line btn--block" type="button" data-return hidden>Return</button>
 		<button class="btn btn--text btn--block" type="button" data-back hidden>Back</button>
 		<p class="small">The app is free. It opens the day your cards arrive and you scan one.</p>
 	</aside>
