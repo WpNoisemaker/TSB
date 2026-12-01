@@ -35,4 +35,17 @@ if (before - after !== 20) throw new Error('episode charge wrong: ' + (before - 
 await db.exec(`insert into profiles (id, name, is_therapist) select '${v}', 'x', true where false; insert into therapists (id, name) values ('${v}', 'Dr Ada')`);
 try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`); throw new Error('bank not enforced'); } catch (e) { if (!/therapy time/.test(e.message)) throw e; }
 await db.exec(`update profiles set therapy_minutes = 120 where id = '${u}'; insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`);
+// Community: official starter posts, votes, blocks.
+const off = (await db.query(`select count(*)::int n from community_posts where author_tier = 'tsb'`)).rows[0].n;
+if (off !== 6) throw new Error('expected 6 official posts, got ' + off);
+const vp = (await db.query(`select id from posts where official limit 1`)).rows[0].id;
+if ((await db.query(`select toggle_vote('${vp}') n`)).rows[0].n !== 1) throw new Error('vote');
+if (!(await db.query(`select voted from community_posts where id = '${vp}'`)).rows[0].voted) throw new Error('voted flag');
+if ((await db.query(`select toggle_vote('${vp}') n`)).rows[0].n !== 0) throw new Error('unvote');
+await db.exec(`select set_config('request.uid','${v}', false); insert into posts (author, room, title) values ('${v}','General','From Ada')`);
+await db.exec(`select set_config('request.uid','${u}', false)`);
+const ada = (await db.query(`select id from posts where title = 'From Ada'`)).rows[0].id;
+await db.query(`select block_author('${ada}')`);
+if ((await db.query(`select count(*)::int n from community_posts where id = '${ada}'`)).rows[0].n !== 0) throw new Error('block');
+try { await db.query(`select block_author('${vp}')`); throw new Error('blocked TSB'); } catch (e) { if (!/TSB posts/.test(e.message)) throw e; }
 console.log('schema ok');
