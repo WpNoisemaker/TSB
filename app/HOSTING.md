@@ -1,6 +1,8 @@
 # Putting TSB Card live
 
-This guide takes you from the code to a working app at **app.tsbcard.ng**, linked to **tsbcard.ng**. You don't need to write any code. Plan on about an hour the first time. You can do the steps marked *optional* later. Until then, those features say "not switched on yet" in the app.
+This guide takes you from the code to a working app at **tsbcard.vercel.app**, linked to **tsbcard.ng**.
+
+> **Changing the app's address later** (for example to app.tsbcard.ng): set `APP_URL` in Vercel, the Supabase **Site URL**, and **Web app** in WordPress → Settings → TSB Card to the new address, then redeploy. New cards print with the new address. Keep the old Vercel address attached to the project so cards that are already printed keep working. You don't need to write any code. Plan on about an hour the first time. You can do the steps marked *optional* later. Until then, those features say "not switched on yet" in the app.
 
 **Keep these private:** every key and secret in this guide. Paste them only where a step tells you to, never in a chat or an email.
 
@@ -35,7 +37,7 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
    - **Project URL**
    - **anon public** key
    - **service_role** key (keep this one secret)
-4. Go to **Authentication → URL Configuration** and set **Site URL** to `https://app.tsbcard.ng`.
+4. Go to **Authentication → URL Configuration** and set **Site URL** to `https://tsbcard.vercel.app`.
 5. Go to **Authentication → Email Templates → Magic Link** and replace the message with:
    `Your TSB App sign-in code is {{ .Token }}. It works for 1 hour.`
 6. Supabase's built-in email only sends a few messages an hour, so send sign-in emails through Resend instead. Go to **Authentication → SMTP Settings** and switch on **Custom SMTP**. Set:
@@ -63,7 +65,7 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
    | `CRON_SECRET` | your CRON_SECRET |
    | `WP_URL` | `https://tsbcard.ng` |
    | `VITE_WP_URL` | `https://tsbcard.ng` |
-   | `APP_URL` | `https://app.tsbcard.ng` |
+   | `APP_URL` | `https://tsbcard.vercel.app` |
    | `MAIL_DOMAIN` | `tsbcard.ng` |
    | `MAIL_FROM` | `TSB Card <hello@tsbcard.ng>` |
    | `VITE_WHATSAPP` | `+2349039498519` |
@@ -73,7 +75,7 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
 
 Whenever you change a variable later, go to **Deployments**, open the menu (⋯) on the latest one, and click **Redeploy**.
 
-## 4. Point app.tsbcard.ng at the app
+## 4. Optional, later: point app.tsbcard.ng at the app
 
 1. In Vercel, open the project and go to **Settings → Domains**. Add `app.tsbcard.ng`. Vercel shows you a **CNAME** record, usually `cname.vercel-dns.com`.
 2. Go to wherever tsbcard.ng's DNS is managed (your registrar, cPanel, or Cloudflare) and add:
@@ -82,7 +84,7 @@ Whenever you change a variable later, go to **Deployments**, open the menu (⋯)
    - Value `cname.vercel-dns.com`
 
    If you use Cloudflare, set the cloud icon to grey (DNS only).
-3. Wait until Vercel shows a green tick, usually within 30 minutes. The app is now at **https://app.tsbcard.ng**.
+3. Wait until Vercel shows a green tick, usually within 30 minutes. The app is now at **https://tsbcard.vercel.app**.
 
 ## 5. Email: Resend for sending, and name@tsbcard.ng for receiving
 
@@ -97,7 +99,7 @@ Whenever you change a variable later, go to **Deployments**, open the menu (⋯)
 - **A. You don't use tsbcard.ng mailboxes anywhere else (simplest).**
   1. In Resend, open **Receiving** and add `tsbcard.ng`.
   2. Change the domain's **MX** record to the one Resend gives you.
-  3. Add a webhook for received emails pointing to `https://app.tsbcard.ng/api/mail?a=inbound&key=YOUR_INBOUND_SECRET`.
+  3. Add a webhook for received emails pointing to `https://tsbcard.vercel.app/api/mail?a=inbound&key=YOUR_INBOUND_SECRET`.
 - **B. You already have webmail on tsbcard.ng, for example in cPanel (keeps it working).**
   1. Leave your MX record as it is.
   2. In Resend Receiving, add the subdomain `in.tsbcard.ng` and its MX record, with the same webhook as in option A.
@@ -111,7 +113,7 @@ Each cardholder sets their own forwarding to Gmail or Yahoo in the app under **M
 
 1. Upload the updated **tsb-core** plugin from `wordpress/tsb-core` the same way you installed it before: zip the folder, then **Plugins → Add New → Upload**. Choose **Replace current with uploaded**.
 2. In WordPress, open **Settings → TSB Card**:
-   - Check that **Web app** is `https://app.tsbcard.ng`.
+   - Check that **Web app** is `https://tsbcard.vercel.app`.
    - Under **App connection**, paste your **TSB_SECRET** and save.
 3. Test it. Place a Pro order with Paystack test mode on, and mark it paid. On the order page in WooCommerce you should see a **welcome code** and a **Download print file (CSV)** button. If you see "Not in the app yet", click **Send to the app**.
 
@@ -131,7 +133,7 @@ On the phone, tap Share, then **Add to Home Screen**, so the app opens like any 
 
 **Selling coins (Paystack)**
 1. In Paystack, go to **Settings → API Keys & Webhooks** and copy the **Secret key**. Add it to Vercel as `PAYSTACK_SECRET_KEY`.
-2. On the same page, set the webhook URL to `https://app.tsbcard.ng/api/coins?a=hook`.
+2. On the same page, set the webhook URL to `https://tsbcard.vercel.app/api/coins?a=hook`.
 3. Redeploy.
 
 The bundles are 200, 1,100, 2,400 and 5,000 coins for ₦1,000, ₦5,000, ₦10,000 and ₦20,000. To change them, ask for an edit to `app/api/coins.ts`.
@@ -141,7 +143,7 @@ The bundles are 200, 1,100, 2,400 and 5,000 coins for ₦1,000, ₦5,000, ₦10,
 2. Go to **APIs & Services**:
    - Enable the **Google Calendar API**.
    - Open **OAuth consent screen**, choose External, enter the app name and support email, and add the scopes `calendar.events` and `calendar.freebusy`.
-   - Open **Credentials → Create credentials → OAuth client ID** and choose **Web application**. Set **Authorized redirect URI** to `https://app.tsbcard.ng/api/google?a=callback`.
+   - Open **Credentials → Create credentials → OAuth client ID** and choose **Web application**. Set **Authorized redirect URI** to `https://tsbcard.vercel.app/api/google?a=callback`.
 3. Copy the Client ID and Client secret into Vercel as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then redeploy.
 
 Cardholders connect under **Me → Connected accounts**. Until Google verifies the app, which takes a few weeks, only people you add as test users on the consent screen can connect. Add yourself first.

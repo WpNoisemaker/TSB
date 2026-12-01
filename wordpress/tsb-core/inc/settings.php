@@ -26,7 +26,7 @@ function tsb_setting_fields(): array {
 			'premium_days_max' => array( 'Premium, to', 14 ),
 		),
 		'Links'                        => array(
-			'app_url'          => array( 'Web app (PWA on Vercel)', 'https://app.tsbcard.ng' ),
+			'app_url'          => array( 'Web app (PWA on Vercel)', 'https://tsbcard.vercel.app' ),
 			'app_store_url'    => array( 'App Store link (optional)', '' ),
 			'play_store_url'   => array( 'Google Play link (optional)', '' ),
 			'whatsapp'         => array( 'WhatsApp number', '+2349039498519' ),

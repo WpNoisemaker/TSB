@@ -52,7 +52,7 @@ export function ScanCard() {
       <p className="small" style={{ marginTop: 8 }}>QR side up, in good light. It takes about a second.</p>
       {err && <p className="err" role="alert">{err}</p>}
       <p style={{ marginTop: 16 }}><Link className="u small" to="/code">Type the code from your folder instead</Link></p>
-      {DEMO && <button className="btn btn--sm" style={{ marginTop: 16 }} onClick={() => onCode('https://app.tsbcard.ng/c/demo2-card4-token')}>Demo: pretend I scanned a card</button>}
+      {DEMO && <button className="btn btn--sm" style={{ marginTop: 16 }} onClick={() => onCode(`${location.origin}/c/demo2-card4-token`)}>Demo: pretend I scanned a card</button>}
     </div>
   );
 }
@@ -187,7 +187,7 @@ export function Setup() {
       <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
       <Field label="Organisation"><input className="input" value={f.org} onChange={(e) => setF({ ...f, org: e.target.value })} /></Field>
       <Field label="Page address" hint="A private code, not a link to type or share. People reach your page by scanning one of your cards.">
-        <span className="input input--ro"><Icon n="lock" s={16} />{token ? `tsbcard.ng/c/${token.slice(0, 5)}-•••••-•••••` : 'tsbcard.ng/c/•••••-•••••-•••••'}</span>
+        <span className="input input--ro"><Icon n="lock" s={16} />{`${location.host}/c/${token ? token.slice(0, 5) : '•••••'}-•••••-•••••`}</span>
       </Field>
       <button className="btn btn--fill btn--block" style={{ marginTop: 24 }} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Continue'}</button>
       {err && <p className="err">{err}</p>}
