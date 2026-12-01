@@ -9,7 +9,8 @@ $premium = 'premium' === $tier;
 ?>
 <div class="pack pack--<?php echo esc_attr( $tier ); ?>" aria-hidden="true">
 	<div class="pack__lid">
-		<small>Inside the lid</small>
+		<?php if ( $premium ) : ?><span class="pack__sb"><i></i><small>The</small><b>Shina<br>Bello</b></span><?php endif; ?>
+		<?php if ( ! $premium ) : ?><small>Inside the lid</small><?php endif; ?>
 		<b>Made for<br>Bello Habeeb Adeshina</b>
 		<span><?php echo esc_html( tsb_pack( $tier ) ); ?> cards · TSB <?php echo $premium ? 'Premium' : 'Pro'; ?></span>
 		<?php echo tsb_logo( 'light' ); // phpcs:ignore ?>

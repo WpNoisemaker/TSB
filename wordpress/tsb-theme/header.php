@@ -22,6 +22,7 @@
 				'The app'      => array( tsb_url( 'app' ), is_page( 'app' ) ),
 				'Email'        => array( tsb_url( 'email' ), is_page( 'email' ) ),
 				'Cases'        => array( home_url( '/#cases' ), false ),
+				'Blog'         => array( tsb_url( 'blog' ), is_home() || is_singular( 'post' ) || is_category() ),
 			) as $label => $l ) {
 				printf( '<a href="%s"%s>%s</a>', esc_url( $l[0] ), $l[1] ? ' aria-current="page"' : '', esc_html( $label ) );
 			}

@@ -10,6 +10,7 @@ add_action(
 	'after_setup_theme',
 	function () {
 		add_theme_support( 'title-tag' );
+		add_theme_support( 'post-thumbnails' );
 		add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) );
 		add_theme_support( 'woocommerce' );
 	}
@@ -19,7 +20,7 @@ add_action(
 	'wp_enqueue_scripts',
 	function () {
 		$v = wp_get_theme()->get( 'Version' );
-		wp_enqueue_style( 'tsb-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap', array(), null );
+		wp_enqueue_style( 'tsb-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Hanken+Grotesk:wght@800;900&display=swap', array(), null );
 		$kit = tsb_opt( 'adobe_kit' );
 		if ( $kit ) {
 			wp_enqueue_style( 'tsb-halyard', 'https://use.typekit.net/' . rawurlencode( $kit ) . '.css', array(), null );
@@ -142,7 +143,17 @@ function tsb_card( string $tier = 'pro', array $o = array() ): string {
 		),
 		$o
 	);
-	$cls = sprintf( 'card card--%s card--%s card--%s %s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : 'card--front', $o['class'] );
+	// Bello's own sample Premium cards carry The Shina Bello identity (Premium is printed in the customer's brand).
+	$sb  = 'premium' === $tier && 'Bello Habeeb Adeshina' === $o['name'];
+	$cls = sprintf( 'card card--%s card--%s card--%s %s %s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : 'card--front', $sb ? 'card--sb' : '', $o['class'] );
+	if ( $sb ) {
+		$logo = '<span class="sb__logo"><i></i><small>The</small><b>Shina<br>Bello</b></span>';
+		$tag  = '<span class="sb__tag">Think Digital, think Shina.</span>';
+		$body = $o['back']
+			? '<span class="sb__name">' . esc_html( $o['name'] ) . '</span><span class="sb__role">' . esc_html( $o['role'] ) . ' &amp; Technology Gifts Vendor</span>' . $tag . '<span class="sb__scan"><i></i>' . tsb_qr() . '<small>Scan to save my details</small></span><span class="sb__no">TSB Premium · Nº 000214</span>'
+			: '<span class="sb__eyebrow">' . esc_html( $o['role'] ) . '</span><span class="sb__city">' . esc_html( $o['city'] ) . ' · Worldwide</span>' . $logo . $tag;
+		return '<div class="' . esc_attr( trim( preg_replace( '/\s+/', ' ', $cls ) ) ) . '" aria-hidden="true">' . $body . '</div>';
+	}
 	ob_start();
 	?>
 	<div class="<?php echo esc_attr( trim( $cls ) ); ?>" aria-hidden="true">
@@ -240,4 +251,10 @@ function tsb_section_head( string $label, string $title, string $lede = '' ): vo
 		wp_kses_post( $title ),
 		$lede ? '<p class="lede">' . wp_kses_post( $lede ) . '</p>' : ''
 	);
+}
+
+/** "4 min read", from the post's word count. */
+function tsb_read_time(): string {
+	$words = str_word_count( wp_strip_all_tags( (string) get_post_field( 'post_content', get_the_ID() ) ) );
+	return max( 1, (int) ceil( $words / 220 ) ) . ' min read';
 }

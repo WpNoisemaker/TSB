@@ -19,6 +19,7 @@
 				<a href="<?php echo esc_url( tsb_link( 'app' ) ); ?>">Open the web app</a></div>
 			<div><p class="eyebrow">Company</p>
 				<a href="<?php echo esc_url( tsb_url( 'about' ) ); ?>">About TSB</a>
+				<a href="<?php echo esc_url( tsb_url( 'blog' ) ); ?>">Blog</a>
 				<a href="<?php echo esc_url( tsb_url( 'affiliates' ) ); ?>">Affiliates</a></div>
 			<div><p class="eyebrow">Help</p>
 				<a href="<?php echo esc_url( tsb_url( 'delivery' ) ); ?>">Delivery</a>
