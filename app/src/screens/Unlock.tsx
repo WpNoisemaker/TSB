@@ -1,7 +1,7 @@
 // A1–A6: no card, no app. Scan a card, enter the code from the packaging, set up the page, done.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { auth, db, server, sb, DEMO, WP_URL } from '../lib/data';
+import { auth, db, server, sb, DEMO } from '../lib/data';
 import { askNotifications, cardToken, canNotify, isIOS, isStandalone } from '../lib/platform';
 import type { PageContent, Tier } from '../lib/types';
 import { firstName } from '../lib/format';
@@ -25,7 +25,7 @@ export function Welcome() {
         <Link className="btn btn--fill btn--block" to="/scan"><Icon n="scan" />Scan my card</Link>
         <Link className="btn btn--block btn--ghost" to="/signin">I’ve set up before · sign in</Link>
       </div>
-      <p className="small" style={{ textAlign: 'center', marginTop: 16 }}>No card yet? <a className="u" href={`${WP_URL}/order/`}>Order one at tsbcard.ng</a></p>
+      <p className="small" style={{ textAlign: 'center', marginTop: 16 }}>No card yet? <a className="u" href="https://shinabello.com/card/" target="_blank" rel="noopener noreferrer">Order one at shinabello.com</a></p>
     </div>
   );
 }

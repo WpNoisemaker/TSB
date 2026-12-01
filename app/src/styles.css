@@ -209,7 +209,7 @@ textarea.input { min-height: 120px; resize: vertical; line-height: 1.5; }
 .note::before { content: ''; position: absolute; left: 0; right: 0; top: -6px; height: 8px; background: linear-gradient(135deg, transparent 50%, #FBFAF6 50%) 0 0/8px 8px repeat-x, linear-gradient(-135deg, transparent 50%, #FBFAF6 50%) 0 0/8px 8px repeat-x; }
 
 /* Scanner */
-.scan { position: relative; aspect-ratio: 3 / 4; max-height: 62dvh; margin: 0 calc(var(--gut) * -1); background: #000 repeating-linear-gradient(135deg, rgba(255,255,255,.03) 0 12px, transparent 12px 24px); overflow: hidden; }
+.scan { position: relative; left: 50%; transform: translateX(-50%); width: min(calc(100% + var(--gut) * 2), calc(62dvh * 3 / 4)); aspect-ratio: 3 / 4; background: #000 repeating-linear-gradient(135deg, rgba(255,255,255,.03) 0 12px, transparent 12px 24px); overflow: hidden; }
 .scan video { width: 100%; height: 100%; object-fit: cover; }
 .scan__frame { position: absolute; inset: 18% 14%; }
 .scan__frame i { position: absolute; width: 28px; height: 28px; border: 2.5px solid #fff; animation: pulse 1.6s ease-in-out infinite; }
