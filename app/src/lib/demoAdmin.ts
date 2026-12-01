@@ -3,6 +3,10 @@
 import { DEMO_ID, demoStore } from './demo';
 
 type Row = Record<string, unknown>;
+const thPayouts: Row[] = [
+  { id: 'tp1', therapist: 'th1', therapist_name: 'Dr Funmi Adebayo', amount: 45000, status: 'requested', note: '', bank: { bank_name: 'GTBank', account_number: '0123456789', account_name: 'Funmilayo Adebayo' }, created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
+  { id: 'tp2', therapist: 'th1', therapist_name: 'Dr Funmi Adebayo', amount: 30000, status: 'paid', note: '', bank: {}, created_at: new Date(Date.now() - 20 * 864e5).toISOString() },
+];
 const ago = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
 const ahead = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
 const SCREENS = ['overview', 'users', 'content', 'coins', 'therapy', 'community', 'affiliates', 'team'];
@@ -96,12 +100,18 @@ export function demoAdmin(b: Row): unknown {
       addLog('coins.adjust', String(b.user), { amount: b.amount }); return { ok: true };
     }
     case 'therapy': return {
-      therapists: demoStore.therapists.map((t, i) => ({ active: true, ...t, email: ['funmi@example.com', 'ibrahim@example.com'][i] || '' })),
+      therapists: demoStore.therapists.map((t, i) => ({ active: true, rate: [15000, 12000][i] || 0, bank: i === 0, ...t, email: ['funmi@example.com', 'ibrahim@example.com'][i] || '' })),
+      payouts: thPayouts, canPay: true,
       sessions: [
         { id: 's1', client: 'u3', therapist: 'th1', starts_at: ahead(26), minutes: 50, status: 'booked', client_name: 'Dayo Eze', therapist_name: 'Dr Funmi Adebayo' },
         { id: 's2', client: 'u4', therapist: 'th2', starts_at: ahead(50), minutes: 50, status: 'booked', client_name: 'Ngozi Okafor', therapist_name: 'Ibrahim Musa, MSc' },
       ],
     };
+    case 'therapy-payout': {
+      const p = thPayouts.find((x) => x.id === b.id);
+      if (p) Object.assign(p, { status: b.act, note: b.note || '', decided_at: new Date().toISOString() });
+      addLog(`therapist.payout.${b.act}`, String(p?.therapist), { amount: p?.amount }); return { ok: true };
+    }
     case 'therapist-save': {
       const r = b.row as Row;
       if (!String(r.name || '').trim()) throw new Error('Add the therapist’s name.');

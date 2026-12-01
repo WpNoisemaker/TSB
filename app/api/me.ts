@@ -1,13 +1,18 @@
 // Signed-in actions that need the server: order more / upgrade (hand-off to tsbcard.ng checkout),
 // approve a website sign-in (scan-to-sign-in), and exchange cards with another cardholder.
+// Therapist accounts use only the th-* actions (their own area); member actions are closed to them.
 import type { VercelRequest } from '@vercel/node';
 import { db, handle, HttpError, user, callWp, tokenHash, notify, clean } from '../server/lib.js';
 import { send } from '../server/mail.js';
+import { therapistAction } from '../server/therapist.js';
 
 export default handle(async (req: VercelRequest) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   const u = await user(req);
   const b = (req.body || {}) as Record<string, string>;
+  if (String(b.a || '').startsWith('th-')) return therapistAction(u, b);
+  const { data: who } = await db().from('profiles').select('is_therapist').eq('id', u.id).maybeSingle();
+  if (who?.is_therapist) throw new HttpError(403, 'Therapist accounts don’t have this.');
 
   if (b.a === 'order') {
     const kind = b.kind === 'upgrade' ? 'upgrade' : 'reorder';

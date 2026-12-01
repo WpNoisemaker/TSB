@@ -35,4 +35,15 @@ if (before - after !== 20) throw new Error('episode charge wrong: ' + (before - 
 await db.exec(`insert into profiles (id, name, is_therapist) select '${v}', 'x', true where false; insert into therapists (id, name) values ('${v}', 'Dr Ada')`);
 try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`); throw new Error('bank not enforced'); } catch (e) { if (!/therapy time/.test(e.message)) throw e; }
 await db.exec(`update profiles set therapy_minutes = 120 where id = '${u}'; insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`);
+// Therapists: the fee is fixed at booking; therapist accounts can't book, post or collect coins.
+const t = '33333333-3333-3333-3333-333333333333';
+await db.exec(`select set_config('request.uid','', false); insert into auth.users values ('${t}'); insert into profiles (id, name, is_therapist) values ('${t}', 'Dr Tunde', true);
+insert into therapists (id, name) values ('${t}', 'Dr Tunde'); insert into therapist_pay (id, rate) values ('${t}', 15000);
+select set_config('request.uid','${u}', false); insert into therapy_sessions (therapist, starts_at) values ('${t}', now() + interval '3 days')`);
+const fee = (await db.query(`select amount from therapy_fees f join therapy_sessions s on s.id = f.session_id where s.therapist = '${t}'`)).rows[0]?.amount;
+if (fee !== 15000) throw new Error('fee not recorded: ' + fee);
+await db.exec(`select set_config('request.uid','${t}', false)`);
+for (const q of [`insert into posts (author, room, title) values ('${t}','hiring','Hi')`, `select claim_daily()`, `insert into therapy_sessions (client, therapist, starts_at) values ('${t}', '${v}', now() + interval '4 days')`]) {
+  try { await db.exec(q); throw new Error('therapist not blocked: ' + q); } catch (e) { if (!/Therapist accounts/.test(e.message)) throw e; }
+}
 console.log('schema ok');

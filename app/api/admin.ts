@@ -24,7 +24,7 @@ const ACTIONS: Record<string, Screen> = {
   users: 'users', user: 'users', 'user-save': 'users', 'pack-save': 'users',
   content: 'content', 'content-save': 'content', 'content-delete': 'content', episodes: 'content', 'episode-save': 'content', 'episode-delete': 'content',
   coins: 'coins', 'coins-adjust': 'coins',
-  therapy: 'therapy', 'therapist-save': 'therapy',
+  therapy: 'therapy', 'therapist-save': 'therapy', 'therapy-payout': 'therapy',
   reports: 'community', 'report-act': 'community',
   affiliates: 'affiliates', payout: 'affiliates',
   team: 'team', 'team-add': 'team', 'team-remove': 'team', log: 'team',
@@ -231,19 +231,24 @@ export default handle(async (req: VercelRequest) => {
 
     // ---------- Therapy ----------
     case 'therapy': {
-      const [th, sessions, mail] = await Promise.all([
+      const [th, sessions, mail, pay, payouts] = await Promise.all([
         db().from('therapists').select('*').order('name'),
         db().from('therapy_sessions').select('id, client, therapist, starts_at, minutes, status').gte('starts_at', daysAgo(1)).order('starts_at').limit(100),
         emails(),
+        db().from('therapist_pay').select('id, rate, bank_name, account_number, account_name'),
+        db().from('therapist_payouts').select('*').order('created_at', { ascending: false }).limit(60),
       ]);
       const ids = [...new Set((sessions.data || []).map((s) => s.client))];
       const { data: names } = ids.length ? await db().from('profiles').select('id, name').in('id', ids) : { data: [] };
       const nameOf = Object.fromEntries((names || []).map((n) => [n.id, n.name]));
-      const therapists = (must(th) || []).map((t) => ({ ...t, email: mail.get(t.id) || '' }));
+      const payOf = Object.fromEntries((pay.data || []).map((p) => [p.id, p]));
+      const therapists = (must(th) || []).map((t) => ({ ...t, email: mail.get(t.id) || '', rate: payOf[t.id]?.rate || 0, bank: !!payOf[t.id]?.account_number }));
       const tName = Object.fromEntries(therapists.map((t) => [t.id, t.name]));
       return {
         therapists,
         sessions: (sessions.data || []).map((s) => ({ ...s, client_name: nameOf[s.client] || '', therapist_name: tName[s.therapist] || '' })),
+        payouts: (payouts.data || []).map((p) => ({ ...p, therapist_name: tName[p.therapist] || '' })),
+        canPay: me.role === 'owner' || me.role === 'admin',
       };
     }
     case 'therapist-save': {
@@ -251,9 +256,12 @@ export default handle(async (req: VercelRequest) => {
       const name = clean(r.name, 120);
       if (!name) throw new HttpError(400, 'Add the therapist’s name.');
       let id = r.id ? String(r.id) : '';
+      const isNew = !id;
+      let email = '';
       if (!id) {
-        const email = clean(r.email, 200).toLowerCase();
+        email = clean(r.email, 200).toLowerCase();
         if (!isEmail(email)) throw new HttpError(400, 'Add the email they’ll sign in with.');
+        if (email === env.ownerEmail) throw new HttpError(400, 'That’s the owner’s email. Use the therapist’s own email.');
         id = await ensureAccount(email, name);
         // A therapist needs a profile to sign in to the app and see their sessions.
         must(await db().from('profiles').upsert({ id, name }, { onConflict: 'id', ignoreDuplicates: true }));
@@ -261,8 +269,31 @@ export default handle(async (req: VercelRequest) => {
       const slots = Array.isArray(r.slots) ? (r.slots as { day: number; start: string }[])
         .filter((s) => s.day >= 1 && s.day <= 7 && /^\d\d:\d\d$/.test(s.start)).slice(0, 40) : [];
       must(await db().from('therapists').upsert({ id, name, credentials: clean(r.credentials, 200), bio: clean(r.bio, 1500), slots, active: r.active !== false }));
-      must(await db().from('profiles').update({ is_therapist: r.active !== false }).eq('id', id));
-      await log('therapist.save', id, { name, active: r.active !== false });
+      // A therapist account stays a therapist account; "Taking bookings" only hides them from members.
+      must(await db().from('profiles').update({ is_therapist: true }).eq('id', id));
+      const rate = Math.max(0, Math.min(10_000_000, Math.round(Number(r.rate) || 0)));
+      must(await db().from('therapist_pay').upsert({ id, rate }));
+      await log(isNew ? 'therapist.add' : 'therapist.save', id, { name, active: r.active !== false, rate });
+      if (isNew) {
+        await send({
+          to: email,
+          subject: 'Your TSB therapist account is ready',
+          text: `Hello ${name},\n\nTSB has set up your therapist account.\n\nOpen ${env.appUrl}/signin and sign in with this email address. We’ll email you a 6-digit code.\n\nIn your account you’ll see the sessions members book with you, chat with them during each session, set your weekly times, and withdraw your earnings.\n\nTSB Card`,
+        }).catch((e) => console.error('therapist mail', e));
+      }
+      return { ok: true };
+    }
+    case 'therapy-payout': {
+      if (me.role !== 'owner' && me.role !== 'admin') throw new HttpError(403, 'Only the owner or an admin can settle withdrawals.');
+      const act = b.act === 'paid' ? 'paid' : b.act === 'declined' ? 'declined' : '';
+      if (!act) throw new HttpError(400, 'Unknown action');
+      const note = clean(b.note, 200);
+      const row = must(await db().from('therapist_payouts').update({ status: act, note, decided_by: me.email, decided_at: new Date().toISOString() })
+        .eq('id', String(b.id)).eq('status', 'requested').select('therapist, amount').maybeSingle());
+      if (!row) throw new HttpError(404, 'That request was already settled.');
+      await log(`therapist.payout.${act}`, row.therapist, { amount: row.amount, note });
+      const amt = `₦${Number(row.amount).toLocaleString('en-NG')}`;
+      await notify(row.therapist, 'payout', act === 'paid' ? `TSB paid your withdrawal of ${amt}.` : `TSB declined your withdrawal of ${amt}${note ? `: ${note}` : '.'}`, '/earnings').catch(() => {});
       return { ok: true };
     }
 

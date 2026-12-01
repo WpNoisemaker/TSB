@@ -15,6 +15,7 @@ const Me = lazy(() => import('./screens/Me'));
 const Plan = lazy(() => import('./screens/Plan'));
 const Private = lazy(() => import('./screens/Private'));
 const Admin = lazy(() => import('./screens/Admin'));
+const Therapist = lazy(() => import('./screens/Therapist'));
 
 const TOP = ['/', '/network', '/inbox', '/meetings', '/card', '/discover', '/community', '/me'];
 const isDark = (p: string) => (p.startsWith('/card') && !/^\/card\/(page|orders)/.test(p)) || p.startsWith('/me') || p.startsWith('/private') || p.startsWith('/money') || ['/approve', '/exchange', '/setup/live', '/setup/notify'].includes(p);
@@ -64,6 +65,9 @@ export default function App() {
       </div>
     );
   }
+
+  // Therapist accounts (added by TSB in Admin → Therapy) get only their own area.
+  if (me.is_therapist) return <Suspense fallback={<Skeleton />}><Therapist me={me} /></Suspense>;
 
   const top = TOP.includes(loc.pathname);
   return (

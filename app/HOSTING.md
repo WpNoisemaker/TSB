@@ -161,13 +161,19 @@ Cardholders turn notifications on under **Me → Notifications**. On iPhone, the
 
 Open **tsbcard.vercel.app/admin** and sign in with your `OWNER_EMAIL`. From there you can manage members, cards, content, coins, therapy, Community reports and affiliate payouts, and add team members under **Team**. Each role only sees its own screens.
 
+## Therapists
+
+Add a therapist in **Admin → Therapy → Add**: their email, name, pay per session and weekly times. They get an email, sign in at **tsbcard.vercel.app/signin** with that address, and see only their own area: their sessions, the chat with each client during the session, their weekly times, and earnings. When they ask to withdraw, you get an email; pay them by bank transfer, then press **Mark paid** under **Admin → Therapy → Withdrawals**. Only the owner and admins can settle withdrawals.
+
+Run the latest `schema.sql` once in Supabase before adding therapists. It's safe to run again.
+
 ## Adding content
 
 The easiest way is **Admin → Content** and **Admin → Therapy**. You can still use **Supabase → Table Editor**:
 
 - **Lessons, stories, roles and partner messages** go in the `content` table. `app/README.md` explains each field.
 - **Story episodes** go in the `episodes` table.
-- **Therapists** go in the `therapists` table. Set `is_therapist` on their profile.
+- **Therapists** are added in Admin → Therapy, which creates their sign-in too.
 - **Monthly therapy time** is `profiles.therapy_minutes`. For example, `120` is 2 hours.
 
 News and The Corner still come from WordPress posts.
