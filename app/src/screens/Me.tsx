@@ -229,7 +229,7 @@ function PushSwitch() {
   const [on, setOn] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted');
   const { busy, err, run } = useAction();
   const enable = () => run(async () => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can’t show notifications. On iPhone, add TSB to your Home Screen first (Share → Add to Home Screen).');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can’t show notifications. On iPhone, add TSB App to your Home Screen first (Share → Add to Home Screen).');
     if (!key) throw new Error(DEMO ? 'Demo: push turns on once the app is live.' : 'Push isn’t switched on yet (VITE_VAPID_PUBLIC_KEY).');
     if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Allow them in your browser settings.');
     const reg = await navigator.serviceWorker.ready;

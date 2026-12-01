@@ -136,7 +136,7 @@ ${show.services && c.services?.length ? `<section><p class="k">Services</p><ul>$
 ${show.portfolio && c.portfolio?.length ? `<section class="pf"><p class="k">Portfolio</p><ul>${c.portfolio.map((p) => `<li><a href="${esc(p.url)}" rel="noopener" data-ev="link_opened">${esc(p.title)}<span aria-hidden="true">→</span></a></li>`).join('')}</ul></section>` : ''}
 ${show.achievements && c.achievements?.length ? `<section><p class="k">Achievements</p><ul>${c.achievements.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>` : ''}
 </main>
-<footer>This page opens from ${esc(first(o.name))}’s TSB card. <a href="${esc(siteUrl)}/?utm_source=card">Get your own card →</a></footer>
+<footer>This page opens from ${esc(first(o.name))}’s TSB Card. <a href="${esc(siteUrl)}/?utm_source=card">Get your own card →</a></footer>
 <script>
 (()=>{const B=${JSON.stringify(base)},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const open=id=>{$$('.panel').forEach(p=>p.hidden=p.id!==id);const el=$('#'+id);el.hidden=false;el.scrollIntoView({behavior:'smooth',block:'start'});if(id==='book')slots();};
@@ -182,6 +182,6 @@ export function vcard(o: Owner & { email?: string; phone?: string; website?: str
     o.org && `ORG:${v(o.org)}`, o.title && `TITLE:${v(o.title)}`,
     o.phone && `TEL;TYPE=CELL:${v(o.phone)}`, o.email && `EMAIL:${v(o.email)}`,
     o.website && `URL:${v(o.website)}`, o.city && `ADR;TYPE=WORK:;;;${v(o.city)};;;`,
-    'NOTE:From a TSB card', 'END:VCARD',
+    'NOTE:From a TSB Card', 'END:VCARD',
   ].filter(Boolean).join('\r\n');
 }

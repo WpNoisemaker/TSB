@@ -37,7 +37,7 @@ export function ScanCard() {
   const onCode = async (text: string) => {
     if (busy.current) return;
     const token = cardToken(text);
-    if (!token) { setErr('That QR code isn’t a TSB card. Scan the back of one of your cards.'); return; }
+    if (!token) { setErr('That QR code isn’t a TSB Card. Scan the back of one of your cards.'); return; }
     busy.current = true;
     try {
       const found = await server<Found>('activate', { step: 'scan', token });
@@ -104,7 +104,7 @@ export function EnterCode() {
               onChange={(e) => set(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Backspace' && !c && i > 0) refs.current[i - 1]?.focus(); }} />
           ))}
         </div>
-        <button className="btn btn--fill btn--block" style={{ marginTop: 20 }} disabled={code.length !== 8 || busy}>{busy ? 'Checking…' : 'Unlock TSB'}</button>
+        <button className="btn btn--fill btn--block" style={{ marginTop: 20 }} disabled={code.length !== 8 || busy}>{busy ? 'Checking…' : 'Unlock TSB App'}</button>
         {err && <p className="err" role="alert">{err}</p>}
       </form>
       <p className="tiny" style={{ marginTop: 14 }}>The code makes sure only the person who bought these cards can switch them on.</p>
@@ -221,12 +221,12 @@ function NotifyAsk() {
   return (
     <div className="screen" style={{ paddingTop: 'max(32px, env(safe-area-inset-top))' }}>
       <div className="stack" style={{ ['--s' as string]: '10px' }}>
-        <div className="tile"><p className="tiny">TSB · Inbox · now</p><p><b>Amara Mensah emailed you</b></p><p className="small">From your page: “Help planning our Abuja launch”</p></div>
-        <div className="tile" style={{ opacity: .7 }}><p className="tiny">TSB · Meetings · 2m</p><p><b>Kunle Ogunleye booked a meeting</b></p><p className="small">Thu · 10:00 · Google Meet</p></div>
+        <div className="tile"><p className="tiny">TSB App · Inbox · now</p><p><b>Amara Mensah emailed you</b></p><p className="small">From your page: “Help planning our Abuja launch”</p></div>
+        <div className="tile" style={{ opacity: .7 }}><p className="tiny">TSB App · Meetings · 2m</p><p><b>Kunle Ogunleye booked a meeting</b></p><p className="small">Thu · 10:00 · Google Meet</p></div>
       </div>
       <h1 className="h1" style={{ marginTop: 28 }}>Know when your card is working, {firstName(me.name)}.</h1>
       <p className="lede" style={{ marginTop: 12 }}>We’ll tell you when someone emails you from your page, books a meeting or sends their details back. Visits arrive as a summary, not one by one.</p>
-      {needsInstall && <p className="tile small" style={{ marginTop: 16 }}>On iPhone, notifications work once TSB is on your Home Screen: tap Share, then “Add to Home Screen”.</p>}
+      {needsInstall && <p className="tile small" style={{ marginTop: 16 }}>On iPhone, notifications work once TSB App is on your Home Screen: tap Share, then “Add to Home Screen”.</p>}
       <div className="btns" style={{ marginTop: 24 }}>
         {canNotify() && <button className="btn btn--fill btn--block" onClick={async () => { await askNotifications(); done(); }}>Turn on notifications</button>}
         <button className="btn btn--ghost btn--block" onClick={done}>Not now</button>

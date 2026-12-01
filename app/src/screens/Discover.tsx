@@ -170,7 +170,7 @@ function Read() {
             <button key={k} className="act" style={{ alignItems: 'center', minHeight: 76, padding: 8, fontSize: 12 }} onClick={() => go(k)}><Icon n={ic} /><span style={{ fontSize: 12 }}>{l}</span></button>
           ))}
         </div>
-        <p className="tiny" style={{ marginTop: 12 }}>Anyone you send it to can read the whole story, no app needed. Joining the conversation takes a TSB card.</p>
+        <p className="tiny" style={{ marginTop: 12 }}>Anyone you send it to can read the whole story, no app needed. Joining the conversation takes a TSB Card.</p>
         <button className="btn btn--block" style={{ marginTop: 14 }} onClick={() => setSheet(false)}>Cancel</button>
       </Sheet>
     </div>

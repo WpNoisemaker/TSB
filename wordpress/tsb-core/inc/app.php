@@ -1,6 +1,6 @@
 <?php
 /**
- * The bridge to the TSB app (app.tsbcard.ng).
+ * The bridge to the TSB App (app.tsbcard.ng).
  *
  * - When an order is paid, the app makes the pack: card links and the welcome code come back
  *   and are kept on the order, with a CSV for the printer.
@@ -119,7 +119,7 @@ add_action(
 		if ( ! $order->get_meta( '_tsb_tier' ) ) {
 			return;
 		}
-		echo '<h3>TSB app</h3><p>';
+		echo '<h3>TSB App</h3><p>';
 		if ( $order->get_meta( '_tsb_pack' ) ) {
 			printf( '<strong>Welcome code (goes in the pack):</strong> <code>%s</code><br>', esc_html( $order->get_meta( '_tsb_code' ) ) );
 			printf( '<strong>Cards:</strong> %d &nbsp; ', count( (array) $order->get_meta( '_tsb_cards' ) ) );
