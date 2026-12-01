@@ -616,3 +616,70 @@ alter table admin_log enable row level security;
 alter table profiles add column if not exists paused boolean not null default false;
 -- Community reports the team has dealt with.
 alter table reports add column if not exists resolved_at timestamptz;
+
+-- =====================================================================
+-- Part 4: therapist accounts. Safe to run again.
+-- TSB adds a therapist from Admin → Therapy; that creates their sign-in and sets
+-- profiles.is_therapist. A therapist signs in to the app and gets only their own area:
+-- their sessions, the chat with clients who booked them, their weekly times, earnings
+-- and withdrawals. Pay, bank details, fees and payouts are server-only (no policies).
+-- =====================================================================
+create table if not exists therapist_pay (
+  id uuid primary key references therapists on delete cascade,
+  rate int not null default 0 check (rate >= 0),  -- naira the therapist earns per session, set by TSB
+  bank_name text not null default '',
+  account_number text not null default '',
+  account_name text not null default ''
+);
+-- What each session earns, fixed when it's booked so a later rate change doesn't rewrite history.
+create table if not exists therapy_fees (
+  session_id uuid primary key references therapy_sessions on delete cascade,
+  therapist uuid not null references therapists on delete cascade,
+  amount int not null default 0
+);
+create table if not exists therapist_payouts (
+  id uuid primary key default gen_random_uuid(),
+  therapist uuid not null references therapists on delete cascade,
+  amount int not null check (amount > 0),
+  status text not null default 'requested' check (status in ('requested', 'paid', 'declined')),
+  bank jsonb not null default '{}',   -- bank details at the time of the request
+  note text not null default '',
+  decided_by text not null default '',
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists therapist_payouts_open on therapist_payouts (therapist) where status = 'requested';
+alter table therapist_pay enable row level security;
+alter table therapy_fees enable row level security;
+alter table therapist_payouts enable row level security;
+-- No policies on purpose: only the server reads and writes these three tables.
+
+create or replace function is_therapist(u uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select is_therapist from profiles where id = u), false)
+$$;
+
+create or replace function therapy_fee() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into therapy_fees (session_id, therapist, amount)
+  values (new.id, new.therapist, coalesce((select rate from therapist_pay where id = new.therapist), 0))
+  on conflict (session_id) do nothing;
+  return new;
+end $$;
+drop trigger if exists therapy_fee on therapy_sessions;
+create trigger therapy_fee after insert on therapy_sessions for each row execute function therapy_fee();
+
+-- Therapist accounts are for client work only: no booking sessions for themselves,
+-- no Community posts or replies, no coins. (The server, with no signed-in user, isn't affected.)
+create or replace function not_for_therapists() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if is_therapist(auth.uid()) then raise exception 'Therapist accounts can’t do this'; end if;
+  return new;
+end $$;
+drop trigger if exists not_for_therapists on therapy_sessions;
+create trigger not_for_therapists before insert on therapy_sessions for each row execute function not_for_therapists();
+drop trigger if exists not_for_therapists on posts;
+create trigger not_for_therapists before insert on posts for each row execute function not_for_therapists();
+drop trigger if exists not_for_therapists on replies;
+create trigger not_for_therapists before insert on replies for each row execute function not_for_therapists();
+drop trigger if exists not_for_therapists on coins;
+create trigger not_for_therapists before insert on coins for each row execute function not_for_therapists();
