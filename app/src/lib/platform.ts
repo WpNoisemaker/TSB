@@ -36,7 +36,7 @@ export async function startScanner(video: HTMLVideoElement, onCode: (text: strin
   return { stop: () => { live = false; stream.getTracks().forEach((t) => t.stop()); } };
 }
 
-/** "…/c/AbCd2-…" → the card token, or '' if it isn't a TSB card. */
+/** "…/c/AbCd2-…" → the card token, or '' if it isn't a TSB Card. */
 export function cardToken(text: string) {
   const m = text.trim().match(/\/c\/([A-Za-z0-9-]{10,24})\/?(?:[?#].*)?$/);
   return m ? m[1] : '';

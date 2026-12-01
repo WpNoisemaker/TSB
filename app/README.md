@@ -1,4 +1,4 @@
-# TSB Card app
+# TSB App
 
 The app at **app.tsbcard.ng**: a PWA (Vite + React) on Vercel, with Supabase for sign-in and data. The card pages (`/c/…`) and shared stories (`/n/…`) are served by the same Vercel project.
 

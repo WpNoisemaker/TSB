@@ -1,4 +1,4 @@
-// TSB app service worker: the app shell works offline; data always comes fresh from the network.
+// TSB App service worker: the app shell works offline; data always comes fresh from the network.
 const CACHE = 'tsb-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'TSB', { body: d.body || '', tag: d.tag || 'tsb', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { link: d.link || '/' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'TSB App', { body: d.body || '', tag: d.tag || 'tsb', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { link: d.link || '/' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

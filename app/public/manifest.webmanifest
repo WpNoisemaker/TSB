@@ -1,6 +1,6 @@
 {
-  "name": "TSB Card",
-  "short_name": "TSB",
+  "name": "TSB App",
+  "short_name": "TSB App",
   "description": "It opens with your card.",
   "start_url": "/",
   "scope": "/",

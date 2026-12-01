@@ -28,7 +28,7 @@ async function token(body: Record<string, string>) {
 
 export async function connect(owner: string, code: string) {
   const t = await token({ code, grant_type: 'authorization_code', redirect_uri: redirect() });
-  if (!t.refresh_token) throw new HttpError(400, 'Google did not give long-term access. Remove TSB in your Google account and connect again.');
+  if (!t.refresh_token) throw new HttpError(400, 'Google did not give long-term access. Remove TSB App in your Google account and connect again.');
   const email = t.id_token ? JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url').toString()).email || '' : '';
   await db().from('connections').upsert({ owner, provider: 'google', email, token_enc: encrypt(t.refresh_token) });
 }

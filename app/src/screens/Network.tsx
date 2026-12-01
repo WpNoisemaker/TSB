@@ -230,7 +230,7 @@ function LogCard() {
   );
 }
 
-/** C4: scan another TSB card; you land in each other's Network. Any other QR is saved as a link. */
+/** C4: scan another TSB Card; you land in each other's Network. Any other QR is saved as a link. */
 function Exchange() {
   const nav = useNavigate();
   const [res, setRes] = useState<{ name: string; role: string; tier: string } | null>(null);
@@ -251,7 +251,7 @@ function Exchange() {
   return (
     <div className="screen">
       <Bar title="Exchange cards" back="/network" />
-      <Scanner onCode={onCode} hint="Point at the back of their TSB card" />
+      <Scanner onCode={onCode} hint="Point at the back of their TSB Card" />
       {res ? (
         <div className="tile" style={{ marginTop: 16, display: 'flex', gap: 12, alignItems: 'center', background: '#fff', color: 'var(--ink)' }}>
           <span className="av">{initials(res.name)}</span>
@@ -260,7 +260,7 @@ function Exchange() {
         </div>
       ) : (
         <>
-          <h2 className="h2" style={{ marginTop: 22 }}>Scan another TSB card and you swap details both ways.</h2>
+          <h2 className="h2" style={{ marginTop: 22 }}>Scan another TSB Card and you swap details both ways.</h2>
           <p className="small" style={{ marginTop: 8 }}>Any other QR code is saved as a link on a new contact.</p>
         </>
       )}

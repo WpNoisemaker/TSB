@@ -35,8 +35,8 @@ img{max-width:100%;height:auto}figure{margin:0}.art img{display:block;width:100%
 <h1>${esc(post.title)}</h1>
 ${post.image ? `<div class="art"><img src="${esc(post.image)}" alt=""></div>` : ''}
 <article>${post.html || ''}</article>
-<div class="gate"><p><b>Cardholders are discussing this in the TSB app.</b> Joining the conversation takes a TSB card.</p>
-<a class="btn btn--d" href="${esc(env.wpUrl)}/?utm_source=story#cards">Get a TSB card</a>
+<div class="gate"><p><b>Cardholders are discussing this in the TSB App.</b> Joining the conversation takes a TSB Card.</p>
+<a class="btn btn--d" href="${esc(env.wpUrl)}/?utm_source=story#cards">Get a TSB Card</a>
 <a class="btn" href="${esc(env.appUrl)}/discover/news/${post.id}">I have a card · open in the app</a></div>
 </main></body></html>`);
 });

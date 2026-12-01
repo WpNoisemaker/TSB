@@ -13,7 +13,7 @@ export async function pushTo(owner: string, kind: string, text: string, link = '
   const { data: subs } = await db().from('push_subs').select('endpoint, keys').eq('owner', owner);
   if (!subs?.length) return;
   webpush.setVapidDetails(`mailto:hello@${env.mailDomain}`, env.vapidPublic, env.vapidPrivate);
-  const body = JSON.stringify({ title: 'TSB', body: kind === 'private' ? 'You have a reminder.' : text, link, tag: kind });
+  const body = JSON.stringify({ title: 'TSB App', body: kind === 'private' ? 'You have a reminder.' : text, link, tag: kind });
   await Promise.all(subs.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body).catch(async (e) => {
     if (e.statusCode === 404 || e.statusCode === 410) await db().from('push_subs').delete().eq('endpoint', s.endpoint);
   })));

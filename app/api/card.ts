@@ -132,7 +132,7 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
     const where = link ? `Join: ${link}` : `${first} will send the meeting link.`;
     await Promise.all([
       send({ to: email, replyTo: hostEmail, subject: `Booked with ${l.owner.name}: ${when}`, text: `You’re booked with ${l.owner.name}.\n\n${when} (West Africa Time), ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${where}\n\nWant people to book you like this? ${env.wpUrl}/?utm_source=booking`, ics: invite }),
-      inboxOf(l) && send({ to: inboxOf(l), replyTo: email, subject: `${name} booked ${minutes} min: ${when}`, text: `${name} <${email}> booked ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${note}\n${link ? `Link: ${link}` : 'Add your meeting link in the TSB app (Me → Meetings) so guests get it automatically.'}`, ics: invite }),
+      inboxOf(l) && send({ to: inboxOf(l), replyTo: email, subject: `${name} booked ${minutes} min: ${when}`, text: `${name} <${email}> booked ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${note}\n${link ? `Link: ${link}` : 'Add your meeting link in the TSB App (Me → Meetings) so guests get it automatically.'}`, ics: invite }),
     ].map((p) => Promise.resolve(p).catch((e) => console.error('booking email', e))));
     return { ok: true, when };
   }

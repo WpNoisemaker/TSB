@@ -37,7 +37,7 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
    - **service_role** key (keep this one secret)
 4. Go to **Authentication → URL Configuration** and set **Site URL** to `https://app.tsbcard.ng`.
 5. Go to **Authentication → Email Templates → Magic Link** and replace the message with:
-   `Your TSB sign-in code is {{ .Token }}. It works for 1 hour.`
+   `Your TSB App sign-in code is {{ .Token }}. It works for 1 hour.`
 6. Supabase's built-in email only sends a few messages an hour, so send sign-in emails through Resend instead. Go to **Authentication → SMTP Settings** and switch on **Custom SMTP**. Set:
    - Host: `smtp.resend.com`
    - Port: `465`
