@@ -22,7 +22,7 @@ $d = tsb_email_domain();
 		<div class="hero__stage">
 			<div class="hero__cards">
 				<?php echo tsb_flipcard( 'premium', array(), 'hero__c1' ); // phpcs:ignore ?>
-				<?php echo tsb_flipcard( 'premium', array( 'layout' => 'vertical', 'finish' => 'black', 'role' => 'Corporate Communications' ), 'hero__c2' ); // phpcs:ignore ?>
+				<?php echo tsb_flipcard( 'premium', array( 'layout' => 'vertical', 'finish' => 'black' ), 'hero__c2' ); // phpcs:ignore ?>
 				<?php echo tsb_flipcard( 'pro', array(), 'hero__c3' ); // phpcs:ignore ?>
 			</div>
 			<p class="hero__cap">TSB Premium · metal · horizontal or vertical &nbsp;·&nbsp; TSB Pro · plastic</p>

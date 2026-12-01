@@ -130,7 +130,7 @@ function tsb_card( string $tier = 'pro', array $o = array() ): string {
 	$o = array_merge(
 		array(
 			'name'     => 'Bello Habeeb Adeshina',
-			'role'     => 'pro' === $tier ? 'Project Manager' : 'Head, Corporate Communications',
+			'role'     => 'Digital Solutions Partner',
 			'org'      => 'The Shina Bello',
 			'city'     => 'Abuja',
 			'initials' => 'SB',
