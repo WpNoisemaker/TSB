@@ -50,11 +50,14 @@ export const db = {
       const full = { id: uid(), owner: DEMO_ID, created_at: new Date().toISOString(), ...row };
       if (table === 'posts') {
         const me = demoStore.profiles[0];
-        demoStore.community_posts.unshift({ ...full, author_name: row.as_pseudonym ? me.pseudonym : me.name, author_tier: me.tier, mine: true, reply_count: 0, saved: false });
+        demoStore.community_posts.unshift({ ...full, author_name: row.as_pseudonym ? me.pseudonym : me.name, author_tier: me.tier, mine: true, reply_count: 0, saved: false, official: false, vote_count: 0, voted: false });
       } else if (table === 'replies') {
         const me = demoStore.profiles[0];
         demoStore.community_replies.push({ ...full, author_name: row.as_pseudonym ? me.pseudonym : me.name, author_tier: me.tier, mine: true });
+        const post = demoStore.community_posts.find((x) => x.id === row.post_id);
+        if (post) post.reply_count = Number(post.reply_count) + 1;
       } else (demoStore[table] ||= []).unshift(full);
+      if (table === 'saved_posts') demoStore.community_posts.filter((x) => x.id === row.post_id).forEach((x) => { x.saved = true; });
       return structuredClone(full) as T;
     }
     // Community tables only give back ids; reports and saved posts give back nothing.
@@ -94,6 +97,8 @@ export const db = {
   async remove(table: string, eq: Row) {
     if (DEMO) {
       demoStore[table] = (demoStore[table] || []).filter((r) => !matches(r, { eq }));
+      if (table === 'saved_posts') demoStore.community_posts.filter((x) => x.id === eq.post_id).forEach((x) => { x.saved = false; });
+      if (table === 'posts') demoStore.community_posts = demoStore.community_posts.filter((x) => x.id !== eq.id);
       return;
     }
     let s = sb!.from(table).delete();
@@ -123,6 +128,17 @@ export const db = {
         me.last_claim = today; me.streak += 1;
         demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: amt, reason: 'Daily streak', created_at: new Date().toISOString() });
         return amt as T;
+      }
+      if (fn === 'toggle_vote') {
+        const p = demoStore.community_posts.find((x) => x.id === args?.post);
+        if (!p) throw new Error('Post not found');
+        p.voted = !p.voted; p.vote_count = Number(p.vote_count) + (p.voted ? 1 : -1);
+        return p.vote_count as T;
+      }
+      if (fn === 'block_author') {
+        const p = demoStore.community_posts.find((x) => x.id === args?.post);
+        if (p) demoStore.community_posts = demoStore.community_posts.filter((x) => x.author_name !== p.author_name);
+        return null as T;
       }
       return null as T;
     }

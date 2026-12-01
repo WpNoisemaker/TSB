@@ -167,6 +167,21 @@ create table if not exists replies (
   body text not null check (char_length(body) between 1 and 2000),
   created_at timestamptz not null default now()
 );
+-- Official posts from TSB have no member author.
+alter table posts add column if not exists official boolean not null default false;
+alter table posts alter column author drop not null;
+create table if not exists post_votes (
+  post_id uuid not null references posts on delete cascade,
+  voter uuid not null references profiles on delete cascade default auth.uid(),
+  created_at timestamptz not null default now(),
+  primary key (post_id, voter)
+);
+create table if not exists blocks (
+  blocker uuid not null references profiles on delete cascade default auth.uid(),
+  blocked uuid not null references profiles on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked)
+);
 create table if not exists saved_posts (
   owner uuid not null references profiles on delete cascade default auth.uid(),
   post_id uuid not null references posts on delete cascade,
@@ -211,6 +226,8 @@ alter table posts enable row level security;
 alter table replies enable row level security;
 alter table saved_posts enable row level security;
 alter table reports enable row level security;
+alter table post_votes enable row level security;
+alter table blocks enable row level security;
 alter table shares enable row level security;
 alter table throttle enable row level security;
 
@@ -261,22 +278,34 @@ grant select (id) on posts, replies to authenticated;
 
 drop policy if exists own on saved_posts;
 create policy own on saved_posts for all using (owner = auth.uid()) with check (owner = auth.uid());
+drop policy if exists own_read on post_votes;
+create policy own_read on post_votes for select using (voter = auth.uid());
+drop policy if exists own on blocks;
+create policy own on blocks for select using (blocker = auth.uid());
+drop policy if exists own_delete on blocks;
+create policy own_delete on blocks for delete using (blocker = auth.uid());
 drop policy if exists add on reports;
 create policy add on reports for insert with check (reporter = auth.uid());
 drop policy if exists own on shares;
 create policy own on shares for all using (sharer = auth.uid()) with check (sharer = auth.uid());
 
 -- Community, as members see it: a name or pseudonym and a tier. Never the author id.
+-- Official TSB posts show as "TSB Card". Authors you have blocked are left out.
 create or replace view community_posts with (security_invoker = false) as
 select p.id, p.room, p.title, p.body, p.created_at,
-  case when p.as_pseudonym then pr.pseudonym else pr.name end as author_name,
-  pr.tier as author_tier,
+  case when p.official then 'TSB Card' when p.as_pseudonym then pr.pseudonym else pr.name end as author_name,
+  case when p.official then 'tsb' else pr.tier end as author_tier,
   p.as_pseudonym,
-  (p.author = auth.uid()) as mine,
+  coalesce(p.author = auth.uid(), false) as mine,
   (select count(*) from replies r where r.post_id = p.id)::int as reply_count,
-  exists (select 1 from saved_posts s where s.post_id = p.id and s.owner = auth.uid()) as saved
-from posts p join profiles pr on pr.id = p.author
-where not p.hidden and auth.uid() is not null;
+  exists (select 1 from saved_posts s where s.post_id = p.id and s.owner = auth.uid()) as saved,
+  p.official,
+  (select count(*) from post_votes v where v.post_id = p.id)::int as vote_count,
+  exists (select 1 from post_votes v where v.post_id = p.id and v.voter = auth.uid()) as voted
+from posts p left join profiles pr on pr.id = p.author
+where not p.hidden and auth.uid() is not null
+  and (p.official or pr.id is not null)
+  and not exists (select 1 from blocks b where b.blocker = auth.uid() and b.blocked = p.author);
 
 create or replace view community_replies with (security_invoker = false) as
 select r.id, r.post_id, r.body, r.created_at,
@@ -284,7 +313,8 @@ select r.id, r.post_id, r.body, r.created_at,
   pr.tier as author_tier,
   (r.author = auth.uid()) as mine
 from replies r join profiles pr on pr.id = r.author
-where auth.uid() is not null;
+where auth.uid() is not null
+  and not exists (select 1 from blocks b where b.blocker = auth.uid() and b.blocked = r.author);
 
 revoke all on community_posts, community_replies from anon;
 grant select on community_posts, community_replies to authenticated;
@@ -303,6 +333,7 @@ create trigger saved_premium_only before insert on saved_posts for each row exec
 -- Up to three rewarded posts a day: +5 coins each.
 create or replace function reward_post() returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  if new.author is null then return new; end if;
   if (select count(*) from coins where owner = new.author and reason = 'Community post' and created_at >= date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos') < 3 then
     insert into coins (owner, amount, reason) values (new.author, 5, 'Community post');
   end if;
@@ -310,6 +341,55 @@ begin
 end $$;
 drop trigger if exists reward_post on posts;
 create trigger reward_post after insert on posts for each row execute function reward_post();
+
+-- Upvote or take it back. Returns the new count.
+create or replace function toggle_vote(post uuid) returns int language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if exists (select 1 from post_votes where post_id = post and voter = auth.uid()) then
+    delete from post_votes where post_id = post and voter = auth.uid();
+  else
+    insert into post_votes (post_id, voter) values (post, auth.uid());
+  end if;
+  return (select count(*) from post_votes where post_id = post)::int;
+end $$;
+
+-- Block the author of a post or reply without ever learning who they are.
+create or replace function block_author(post uuid default null, reply uuid default null) returns void language plpgsql security definer set search_path = public as $$
+declare who uuid;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  who := coalesce((select author from posts where id = post), (select author from replies where id = reply));
+  if who is null then raise exception 'You can’t block TSB posts'; end if;
+  if who = auth.uid() then raise exception 'That’s your own post'; end if;
+  insert into blocks (blocker, blocked) values (auth.uid(), who) on conflict do nothing;
+end $$;
+revoke all on function toggle_vote(uuid), block_author(uuid, uuid) from public, anon;
+grant execute on function toggle_vote(uuid), block_author(uuid, uuid) to authenticated;
+
+-- Starter threads from TSB, one per room, so Community is never empty on day one.
+-- Fixed ids: re-running this file never adds them twice, and deleting one keeps it deleted
+-- only until the next run (hide it instead: update posts set hidden = true where id = ...).
+insert into posts (id, author, official, room, title, body, created_at) values
+  ('7b5c0e00-0000-4000-8000-000000000001', null, true, 'General', 'Welcome to Community. Start here.',
+   E'This is a members-only room for TSB cardholders. Every member has been handed a card, so you know who you’re talking to: people building something.\n\nSix rooms: Leadership, Mental Health, Work-Life, Scaling, Hiring and General. Post under your own name or your pseudonym. Premium members show a badge either way.\n\nHouse rules: be kind and specific, no selling in threads, and keep what people share here in here. Flag anything that breaks the rules and a moderator will look at it. You can also block an author; they’re never told.\n\nSay hello below: your name or pseudonym, what you do, and one thing you’d like help with this month.',
+   now() - interval '6 days'),
+  ('7b5c0e00-0000-4000-8000-000000000002', null, true, 'Leadership', 'What’s one decision from this year you’d make again tomorrow?',
+   E'Big or small. A hire, a no, a price rise, a client you walked away from. Tell us what it was and how you knew it was right.',
+   now() - interval '5 days'),
+  ('7b5c0e00-0000-4000-8000-000000000003', null, true, 'Mental Health', 'How do you switch off after a hard week?',
+   E'No advice needed, just what actually works for you. Posting under your pseudonym is completely fine here.\n\nIf you’re struggling right now, the Private space in the Me tab has a licensed psychologist you can talk to in confidence.',
+   now() - interval '4 days'),
+  ('7b5c0e00-0000-4000-8000-000000000004', null, true, 'Work-Life', 'What does a good Sunday look like for you?',
+   E'Some members keep a no-email Sunday, some plan the week, some disappear completely. What’s yours, and how do you protect it?',
+   now() - interval '3 days'),
+  ('7b5c0e00-0000-4000-8000-000000000005', null, true, 'Scaling', 'What broke first when your team doubled?',
+   E'Payroll, communication, quality, your calendar? Share what broke and what you changed. Someone here is about to hit the same wall.',
+   now() - interval '2 days'),
+  ('7b5c0e00-0000-4000-8000-000000000006', null, true, 'Hiring', 'Where are you finding good people right now?',
+   E'Referrals, LinkedIn, universities, poaching? Share what has worked for you in Nigeria this year, and what you’d never do again.',
+   now() - interval '1 day')
+on conflict (id) do nothing;
 
 -- Daily coins: +10 Pro, +20 Premium, once per Lagos day.
 create or replace function claim_daily() returns int language plpgsql security definer set search_path = public as $$

@@ -143,10 +143,22 @@ const coins: Coin[] = [
   { id: 9, amount: 5, reason: 'Community post', created_at: ago(30) },
 ];
 
+// The six official starter threads match supabase/schema.sql; the member threads are demo only.
+const tsb = (id: string, room: string, title: string, body: string, h: number, votes: number, replies: number): Post =>
+  ({ id, room, title, body, created_at: ago(h), author_name: 'TSB Card', author_tier: 'tsb', as_pseudonym: false, mine: false, reply_count: replies, saved: false, official: true, vote_count: votes, voted: false });
+const member = (id: string, room: string, title: string, body: string, h: number, author_name: string, author_tier: Post['author_tier'], votes: number, replies: number, mine = false): Post =>
+  ({ id, room, title, body, created_at: ago(h), author_name, author_tier, as_pseudonym: true, mine, reply_count: replies, saved: false, official: false, vote_count: votes, voted: false });
 const posts: Post[] = [
-  { id: 'q1', room: 'Leadership', title: 'How do you tell a co-founder they’re the bottleneck?', body: 'We’ve been friends for twelve years. The company has outgrown how we make decisions and I don’t know how to start the conversation.', created_at: ago(3), author_name: 'Amber Heron 14', author_tier: 'premium', as_pseudonym: true, mine: false, reply_count: 2, saved: false },
-  { id: 'q2', room: 'Hiring', title: 'First senior hire: pay above market or offer equity?', body: 'Series A in Lagos, 22 people. Need a CFO who has done a raise before.', created_at: ago(5), author_name: 'Ngozi Okafor', author_tier: 'pro', as_pseudonym: false, mine: false, reply_count: 1, saved: false },
-  { id: 'q3', room: 'Work-life', title: 'Anyone actually kept a no-email Sunday?', body: 'Three weeks in. Revenue didn’t fall over. My head feels lighter.', created_at: ago(30), author_name: 'Quiet Falcon 82', author_tier: tier, as_pseudonym: true, mine: true, reply_count: 0, saved: false },
+  member('q1', 'Leadership', 'How do you tell a co-founder they’re the bottleneck?', 'We’ve been friends for twelve years. The company is outgrowing how he works and I don’t know how to say it.', 2, 'Amber Heron 14', 'premium', 48, 2),
+  member('q2', 'Hiring', 'First senior hire: pay above market or offer equity?', 'Series A in Lagos, 22 people. Need a CFO who has done a raise before.', 5, 'Ngozi Okafor', 'premium', 31, 1),
+  member('q3', 'Work-Life', 'Anyone actually kept a no-email Sunday?', 'Three weeks in. Revenue didn’t fall over. My head feels lighter.', 24, 'Quiet Falcon 82', tier, 76, 0, true),
+  member('q4', 'Scaling', 'Second city: open an office or hire remote first?', 'Twelve clients in Abuja keep asking for us. Lagos rent is the scary part.', 26, 'Still River 3', 'pro', 22, 0),
+  tsb('t6', 'Hiring', 'Where are you finding good people right now?', 'Referrals, LinkedIn, universities, poaching? Share what has worked for you in Nigeria this year, and what you’d never do again.', 24 * 1, 9, 0),
+  tsb('t5', 'Scaling', 'What broke first when your team doubled?', 'Payroll, communication, quality, your calendar? Share what broke and what you changed. Someone here is about to hit the same wall.', 24 * 2, 12, 0),
+  tsb('t4', 'Work-Life', 'What does a good Sunday look like for you?', 'Some members keep a no-email Sunday, some plan the week, some disappear completely. What’s yours, and how do you protect it?', 24 * 3, 15, 0),
+  tsb('t3', 'Mental Health', 'How do you switch off after a hard week?', 'No advice needed, just what actually works for you. Posting under your pseudonym is completely fine here.\n\nIf you’re struggling right now, the Private space in the Me tab has a licensed psychologist you can talk to in confidence.', 24 * 4, 21, 0),
+  tsb('t2', 'Leadership', 'What’s one decision from this year you’d make again tomorrow?', 'Big or small. A hire, a no, a price rise, a client you walked away from. Tell us what it was and how you knew it was right.', 24 * 5, 18, 0),
+  tsb('t1', 'General', 'Welcome to Community. Start here.', 'This is a members-only room for TSB cardholders. Every member has been handed a card, so you know who you’re talking to: people building something.\n\nSix rooms: Leadership, Mental Health, Work-Life, Scaling, Hiring and General. Post under your own name or your pseudonym. Premium members show a badge either way.\n\nHouse rules: be kind and specific, no selling in threads, and keep what people share here in here. Flag anything that breaks the rules and a moderator will look at it. You can also block an author; they’re never told.\n\nSay hello below: your name or pseudonym, what you do, and one thing you’d like help with this month.', 24 * 6, 34, 0),
 ];
 const replies: Reply[] = [
   { id: 'r1', post_id: 'q1', body: 'Start with what the company needs next year, not with them. It takes the sting out.', created_at: ago(2), author_name: 'Kestrel 31', author_tier: 'pro', mine: false },

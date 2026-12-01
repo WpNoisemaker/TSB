@@ -42,7 +42,7 @@ export type Note = { id: number; kind: string; text: string; link: string; read_
 export type Coin = { id: number; amount: number; reason: string; created_at: string };
 export type PageEvent = { id: number; type: string; district: string; created_at: string };
 
-export type Post = { id: string; room: string; title: string; body: string; created_at: string; author_name: string; author_tier: Tier; as_pseudonym: boolean; mine: boolean; reply_count: number; saved: boolean };
+export type Post = { id: string; room: string; title: string; body: string; created_at: string; author_name: string; author_tier: Tier | 'tsb'; as_pseudonym: boolean; mine: boolean; reply_count: number; saved: boolean; official: boolean; vote_count: number; voted: boolean };
 export type Reply = { id: string; post_id: string; body: string; created_at: string; author_name: string; author_tier: Tier; mine: boolean };
 
 export type Story = { id: number; date: string; link: string; title: string; excerpt: string; image: string; category: string; corner: boolean; minutes: number; html?: string };
