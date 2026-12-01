@@ -51,10 +51,19 @@ $d = tsb_email_domain();
 <section class="sec wrap" id="cases">
 	<?php tsb_section_head( 'In the box', 'Packed in a box. Carried in a case.' ); ?>
 	<div class="box">
-		<figure><div class="box__art box__art--folder"><div class="box__note"><small>Welcome</small><b>Adaeze, your cards are ready.</b><span>Open the TSB app, choose “Scan my card”, scan any card from this pack, then enter this code.</span><code>7K2Q-9X4M</code></div><?php echo tsb_card( 'pro', array( 'class' => 'card--sm' ) ); // phpcs:ignore ?></div>
-			<figcaption><b>TSB Pro folder</b><?php echo esc_html( tsb_pack( 'pro' ) ); ?> scented cards in a classic metal case, plus your welcome code.</figcaption></figure>
-		<figure><div class="box__art box__art--box"><div class="box__lid"><small>Inside the lid</small><b>Made for Kemi Adetola</b><span><?php echo esc_html( tsb_pack( 'premium' ) ); ?> cards · TSB Premium · designed in Abuja</span></div><div class="box__tray"><?php echo tsb_card( 'premium', array( 'finish' => 'black', 'name' => 'Kemi Adetola', 'role' => 'Broadcaster', 'org' => 'KA', 'city' => 'Lagos', 'class' => 'card--sm' ) ); // phpcs:ignore ?><i class="box__ring"></i></div></div>
-			<figcaption><b>TSB Premium box</b><?php echo esc_html( tsb_pack( 'premium' ) ); ?> scented metal cards in a magnetic case, with a ring for phones without magnets.</figcaption></figure>
+		<figure><?php get_template_part( 'parts/pack', null, array( 'tier' => 'pro' ) ); ?>
+			<figcaption><b>TSB Pro pack</b><?php echo esc_html( tsb_pack( 'pro' ) ); ?> scented cards, the classic case, your welcome code and a bottle of tsb oil.</figcaption></figure>
+		<figure><?php get_template_part( 'parts/pack', null, array( 'tier' => 'premium' ) ); ?>
+			<figcaption><b>TSB Premium box</b><?php echo esc_html( tsb_pack( 'premium' ) ); ?> scented metal cards, the magnetic case and ring, your welcome code and tsb oil in black glass.</figcaption></figure>
+	</div>
+	<div class="oilsec">
+		<div class="oilsec__art"><figure><?php echo tsb_oil( 'pro', 'oil--lg' ); // phpcs:ignore ?><figcaption>Pro</figcaption></figure><figure><?php echo tsb_oil( 'premium', 'oil--lg' ); // phpcs:ignore ?><figcaption>Premium</figcaption></figure></div>
+		<div class="oilsec__copy">
+			<p class="eyebrow">tsb oil · in every pack</p>
+			<h3 class="h2">The scent they’ll remember you by.</h3>
+			<p class="lede">Your cards carry the TSB scent. Every pack comes with a small bottle of tsb oil, the same scent, for you to wear.</p>
+			<dl class="spec spec--light"><div><dt>TSB Pro</dt><dd>tsb oil in a matte black bottle.</dd></div><div><dt>TSB Premium</dt><dd>A richer blend in black glass with a gold cap.</dd></div></dl>
+		</div>
 	</div>
 	<div class="cases">
 		<div class="cases__copy">

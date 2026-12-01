@@ -26,6 +26,6 @@ Activating **TSB Core** creates the pages (Home, Cards, Email, The app, Order, S
 - **Prices are set once** in Settings → TSB Card. The theme reads them, the Woo products follow them, and the app reads the same values from `GET /wp-json/tsb/v1/catalog`.
 - **Ordering**: `/order` is four steps for Premium, three for Pro. It posts to `POST /wp-json/tsb/v1/order`, which creates a pending WooCommerce order (printed details, email handle, brand brief and uploads saved on the order) and sends the customer to Woo's pay page. State survives a refresh.
 - **Admin**: each order shows the card details, brand files and a "Send proof on WhatsApp" button. Extra statuses: Proof sent → Changes requested → Approved → Printing → Shipped → Delivered.
-- **Email offer**: Pro gets `name@tsbcard.io` (used in the app, incoming mail forwarded to Gmail/Yahoo, webmail-backed). Premium connects an existing mailbox from any provider and uses `you@theirdomain`. The site only collects the preferred handle; mailbox provisioning belongs to the app/back end.
+- **Email offer**: Pro gets `name@tsbcard.ng` (used in the app, incoming mail forwarded to Gmail/Yahoo, webmail-backed). Premium connects an existing mailbox from any provider and uses `you@theirdomain`. The site only collects the preferred handle; mailbox provisioning belongs to the app/back end.
 - **Referrals**: `?ref=HANDLE` sets a 30-day cookie, saved on the order.
 - Card pages (`/c/…`) and shared stories (`/n/…`) are served by the app back end, not WordPress.

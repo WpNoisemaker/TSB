@@ -107,7 +107,7 @@ function tsb_link( string $what ): string {
 }
 
 function tsb_email_domain(): string {
-	return (string) ( tsb_cat()['email']['pro_domain'] ?? 'tsbcard.io' );
+	return (string) ( tsb_cat()['email']['pro_domain'] ?? 'tsbcard.ng' );
 }
 
 function tsb_url( string $slug ): string {
@@ -128,9 +128,9 @@ function tsb_logo( string $tone = 'dark' ): string {
 function tsb_card( string $tier = 'pro', array $o = array() ): string {
 	$o = array_merge(
 		array(
-			'name'   => 'pro' === $tier ? 'Adaeze Okafor' : 'Mrs Adaeze Okafor',
-			'role'   => 'pro' === $tier ? 'Lead Consultant' : 'Founder & Lead Consultant',
-			'org'    => 'Greenfield Consulting',
+			'name'   => 'Bello Habeeb Adeshina',
+			'role'   => 'Digital Solutions Partner',
+			'org'    => 'The Shina Bello',
 			'city'   => 'Abuja',
 			'back'   => false,
 			'layout' => 'horizontal',
@@ -147,12 +147,21 @@ function tsb_card( string $tier = 'pro', array $o = array() ): string {
 			<span class="card__qr"></span>
 			<span class="card__lockup">TSB<i></i></span>
 		<?php else : ?>
-			<span class="card__top"><span class="card__mark">GC</span><span class="card__org" data-bind="org"><?php echo esc_html( $o['org'] ); ?></span><span class="card__city" data-bind="city"><?php echo esc_html( $o['city'] ); ?></span></span>
+			<span class="card__top"><span class="card__mark">SB</span><span class="card__org" data-bind="org"><?php echo esc_html( $o['org'] ); ?></span><span class="card__city" data-bind="city"><?php echo esc_html( $o['city'] ); ?></span></span>
 			<span class="card__bottom"><span class="card__name" data-bind="name"><?php echo esc_html( $o['name'] ); ?></span><span class="card__role" data-bind="role"><?php echo esc_html( $o['role'] ); ?></span></span>
 		<?php endif; ?>
 	</div>
 	<?php
 	return (string) ob_get_clean();
+}
+
+/** The tsb oil bottle, drawn in CSS. Pro: matte black. Premium: black glass, gold cap. */
+function tsb_oil( string $tier = 'pro', string $class = '' ): string {
+	return sprintf(
+		'<span class="oil oil--%s %s" role="img" aria-label="tsb oil bottle"><i class="oil__cap"></i><i class="oil__collar"></i><span class="oil__body"><span class="oil__label"><b>tsb<i></i></b><small>oil</small></span></span></span>',
+		esc_attr( $tier ),
+		esc_attr( $class )
+	);
 }
 
 /** Inline icons (stroke, 24 grid). */

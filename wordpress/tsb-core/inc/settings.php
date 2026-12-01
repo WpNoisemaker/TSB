@@ -23,11 +23,11 @@ function tsb_setting_fields(): array {
 			'premium_days_max' => array( 'Premium, to', 14 ),
 		),
 		'Links'                        => array(
-			'app_url'          => array( 'Web app (PWA on Vercel)', 'https://app.tsbcard.io' ),
+			'app_url'          => array( 'Web app (PWA on Vercel)', 'https://app.tsbcard.ng' ),
 			'app_store_url'    => array( 'App Store link (optional)', '' ),
 			'play_store_url'   => array( 'Google Play link (optional)', '' ),
 			'whatsapp'         => array( 'WhatsApp number', '+2349039498519' ),
-			'email_domain'     => array( 'Pro email domain', 'tsbcard.io' ),
+			'email_domain'     => array( 'Pro email domain', 'tsbcard.ng' ),
 			'adobe_kit'        => array( 'Adobe Fonts kit ID for Halyard Display (optional)', '' ),
 		),
 	);

@@ -18,7 +18,7 @@ function tsb_setup(): void {
 		'order'      => array( 'Order', '' ),
 		'account'    => array( 'Sign in', '' ),
 		'affiliates' => array( 'Affiliates', '' ),
-		'about'      => array( 'About TSB', '<p>TSB Card is a product of Tech Utility Tools, a communications technology solutions company in Abuja, Nigeria.</p>' ),
+		'about'      => array( 'About TSB', '<p>TSB stands for The Shina Bello, the personal brand of Bello Habeeb Adeshina, a digital solutions partner and technology gifts vendor in Abuja.</p><p>TSB Card is his product: a scented card you hand over, a private page that opens when someone scans it, and an app that turns every introduction into a relationship. It is made by Tech Utility Tools, a communications technology solutions company.</p>' ),
 		'delivery'   => array( 'Delivery', '<p>We deliver anywhere in Nigeria, included in the price. TSB Pro arrives in 7–9 days. TSB Premium arrives in 10–14 days, counted from when you approve your proof on WhatsApp.</p><p>You get a tracking number by WhatsApp and email when your cards ship.</p>' ),
 		'privacy'    => array( 'Privacy', '<p>When someone scans your card, we count the visit and the rough area (district or city). We never store their IP address and never see who they are, unless they choose to email you, book a meeting, or send you their details.</p><p><em>Full privacy policy to be reviewed by counsel under the Nigeria Data Protection Act 2023.</em></p>' ),
 		'terms'      => array( 'Terms', '<p>Pay once, no subscription. Printed details cannot change after printing; your page can change any time in the app.</p><p><em>Full terms to be reviewed by counsel.</em></p>' ),

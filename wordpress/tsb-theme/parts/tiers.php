@@ -22,7 +22,7 @@ $tiers = array(
 	'premium' => array(
 		'title' => 'TSB Premium',
 		'lede'  => tsb_pack( 'premium' ) . ' stainless-steel cards designed around your own logo, fonts and colours. Horizontal or vertical, your choice.',
-		'card'  => tsb_card( 'premium', array( 'finish' => 'black', 'name' => 'Kemi Adetola', 'role' => 'Broadcaster', 'org' => 'KA', 'city' => 'Lagos' ) ),
+		'card'  => tsb_card( 'premium', array( 'finish' => 'black', 'org' => 'TSB', 'city' => 'Abuja' ) ),
 		'items' => array(
 			'Stainless steel, 0.8 mm, black PVD, brushed or colour-matched',
 			'Lightly scented, so they remember you',

@@ -73,7 +73,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 			</div>
 			<div class="callout"><?php echo tsb_icon( 'qr', 18 ); // phpcs:ignore ?><b>No web address on the card</b><p>Each card carries its own QR code with a long private address, so the way to your page is a card in someone’s hand. We count how many of your cards get opened; we never see who opened them.</p></div>
 			<p class="label">Your email address</p>
-			<label class="field field--addon"><input name="email_handle" maxlength="30" pattern="[a-z0-9.\-]+" placeholder="adaeze" autocapitalize="none" spellcheck="false"><span class="addon">@<?php echo esc_html( $d ); ?></span></label>
+			<label class="field field--addon"><input name="email_handle" maxlength="30" pattern="[a-z0-9.\-]+" placeholder="bello" autocapitalize="none" spellcheck="false"><span class="addon">@<?php echo esc_html( $d ); ?></span></label>
 			<p class="hint"><span class="only-pro">Your official address. Mail is kept in the app and forwarded to your Gmail or Yahoo.</span><span class="only-premium">Included too. You can also connect your own domain in the app after your cards arrive.</span></p>
 		</fieldset>
 
