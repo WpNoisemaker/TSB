@@ -20,6 +20,7 @@ export const env = {
   vapidPublic: process.env.VITE_VAPID_PUBLIC_KEY || '',
   vapidPrivate: process.env.VAPID_PRIVATE_KEY || '',
   cronSecret: process.env.CRON_SECRET || '',
+  ownerEmail: (process.env.OWNER_EMAIL || '').trim().toLowerCase(), // opens app.tsbcard.ng/admin with every right
 };
 
 let admin: SupabaseClient | null = null;

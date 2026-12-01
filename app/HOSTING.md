@@ -66,6 +66,7 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
    | `WP_URL` | `https://tsbcard.ng` |
    | `VITE_WP_URL` | `https://tsbcard.ng` |
    | `APP_URL` | `https://tsbcard.vercel.app` |
+   | `OWNER_EMAIL` | the email you sign in with. It opens the admin area |
    | `MAIL_DOMAIN` | `tsbcard.ng` |
    | `MAIL_FROM` | `TSB Card <hello@tsbcard.ng>` |
    | `VITE_WHATSAPP` | `+2349039498519` |
@@ -156,9 +157,13 @@ Cardholders turn notifications on under **Me → Notifications**. On iPhone, the
 
 **The daily 7:30 job.** This sends the visit summary, bill reminders and the morning briefing. It's already scheduled in `vercel.json` and needs only `CRON_SECRET`. It runs on the free plan.
 
+## Admin
+
+Open **tsbcard.vercel.app/admin** and sign in with your `OWNER_EMAIL`. From there you can manage members, cards, content, coins, therapy, Community reports and affiliate payouts, and add team members under **Team**. Each role only sees its own screens.
+
 ## Adding content
 
-Everything below is in **Supabase → Table Editor**:
+The easiest way is **Admin → Content** and **Admin → Therapy**. You can still use **Supabase → Table Editor**:
 
 - **Lessons, stories, roles and partner messages** go in the `content` table. `app/README.md` explains each field.
 - **Story episodes** go in the `episodes` table.

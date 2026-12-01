@@ -2,6 +2,7 @@
 // without them the app runs on Bello's demo data so it can be previewed before set-up.
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
+import { demoAdmin } from './demoAdmin';
 import type { Catalog, Story } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -152,6 +153,7 @@ export async function server<T = Record<string, unknown>>(path: string, body: Ro
 
 async function demoServer(path: string, b: Row): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 450));
+  if (path === 'admin') return demoAdmin(b);
   if (path === 'activate' && b.step === 'scan') return { tier: demoStore.profiles[0].tier, size: 50, finish: 'black', layout: 'horizontal', printed: { name: 'Bello Habeeb Adeshina', title: 'Digital Solutions Partner', org: 'The Shina Bello', city: 'Abuja' }, card_no: 42, claimed: false };
   if (path === 'activate') {
     if (String(b.code).length !== 8) throw new Error('The code has 8 characters. Check the inside of your packaging.');

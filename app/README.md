@@ -28,6 +28,7 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 | `TSB_SECRET` | Any long random string; the same value goes in WordPress |
 | `WP_URL`, `VITE_WP_URL` | `https://tsbcard.ng` |
 | `APP_URL` | `https://tsbcard.vercel.app` |
+| `OWNER_EMAIL` | Your sign-in email. Opens `/admin` with every right, including Team |
 | `MAIL_DOMAIN`, `MAIL_FROM` | `tsbcard.ng`, `TSB Card <hello@tsbcard.ng>` |
 | `RESEND_API_KEY`, `INBOUND_SECRET` | Resend API key; any random string |
 | `VITE_WHATSAPP` | `+2349039498519` |
@@ -38,6 +39,12 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 | `CRON_SECRET` (optional) | Protects the daily 7:30 job (visit summary, bill reminders, briefing) |
 
 Step-by-step, non-technical: [HOSTING.md](HOSTING.md).
+
+## Admin
+
+`/admin` (for example tsbcard.vercel.app/admin) is where the TSB team runs the product: Overview, Users & cards (tier, pause, therapy time, pack status), Content (lessons, stories and episodes, roles, sponsored posts), Coins, Therapy, Community reports, Affiliates and payouts, and Team. Orders and prices stay in WordPress; Admin links to them.
+
+The owner is `OWNER_EMAIL`. The owner adds team members by email under Team and picks a role: **Admin** (everything but Team), **Content** (Content, Community), **Support** (Users & cards, Therapy, Community) or **Finance** (Coins, Affiliates). They sign in at `/admin` with an emailed code. The server checks the role on every call, and every change is listed under Team → Activity.
 
 ## Adding content
 
