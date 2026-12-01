@@ -19,7 +19,7 @@ export default handle(async (req: VercelRequest) => {
   if (b.step === 'scan') {
     await throttle(req, 'scan', 30, 15);
     const found = token && (await packByToken(token));
-    if (!found || found.pack.status === 'cancelled') throw new HttpError(404, 'That isn’t a TSB card we know. Try another card from your pack.');
+    if (!found || found.pack.status === 'cancelled') throw new HttpError(404, 'That isn’t a TSB Card we know. Try another card from your pack.');
     const p = found.pack;
     return { tier: p.tier, size: p.size, finish: p.finish, layout: p.layout, printed: p.printed, card_no: found.cardNo, claimed: !!p.owner };
   }

@@ -75,7 +75,7 @@ async function inbound(req: VercelRequest) {
     await db().from('messages').insert({ owner: p.id, contact_id: c?.id ?? null, direction: 'in', from_name: from.name || from.email, from_email: from.email, to_email: addr, subject, body: text, source: 'mail' });
     await notify(p.id, 'email', `${from.name || from.email} emailed you.`, '/inbox');
     if (p.forward_to && isEmail(p.forward_to)) {
-      await send({ from: `${from.name || from.email} via TSB <hello@${env.mailDomain}>`, to: p.forward_to, replyTo: from.email, subject, text: `${text}\n\n— Sent to ${addr}. Reply from the TSB app to answer as ${addr}.` }).catch((e) => console.error('forward', e));
+      await send({ from: `${from.name || from.email} via TSB <hello@${env.mailDomain}>`, to: p.forward_to, replyTo: from.email, subject, text: `${text}\n\n— Sent to ${addr}. Reply from the TSB App to answer as ${addr}.` }).catch((e) => console.error('forward', e));
     }
   }
   return { ok: true };

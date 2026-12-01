@@ -52,6 +52,6 @@ ${ev.details ? `<p class="d">${esc(ev.details)}</p>` : ''}
 </main><script>
 const f=document.getElementById('f');f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('button'),er=f.querySelector('.err');b.disabled=true;er.hidden=true;
 const r=await fetch(location.pathname.replace('/e/','/api/event?t='),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
-const d=await r.json().catch(()=>({}));if(r.ok){f.innerHTML='<p class="ok"><b>Thanks, your answer is in.</b> The host will see it in their TSB app.</p>'}else{er.textContent=d.error||'Please try again.';er.hidden=false;b.disabled=false}});
+const d=await r.json().catch(()=>({}));if(r.ok){f.innerHTML='<p class="ok"><b>Thanks, your answer is in.</b> The host will see it in their TSB App.</p>'}else{er.textContent=d.error||'Please try again.';er.hidden=false;b.disabled=false}});
 </script></body></html>`);
 });
