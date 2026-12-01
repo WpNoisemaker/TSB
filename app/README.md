@@ -32,6 +32,22 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 | `RESEND_API_KEY`, `INBOUND_SECRET` | Resend API key; any random string |
 | `VITE_WHATSAPP` | `+2349039498519` |
 | `VITE_ADOBE_KIT` (optional) | Adobe Fonts kit for Halyard Display |
+| `PAYSTACK_SECRET_KEY` (optional) | Buying coins. Paystack → Settings → API Keys |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional) | Google Calendar + Meet for bookings |
+| `VITE_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (optional) | Phone notifications (`npx web-push generate-vapid-keys`) |
+| `CRON_SECRET` (optional) | Protects the daily 7:30 job (visit summary, bill reminders, briefing) |
+
+Step-by-step, non-technical: [HOSTING.md](HOSTING.md).
+
+## Adding content
+
+Lessons, stories, roles and partner messages live in Supabase → Table editor:
+
+- `content`: one row each. `kind` is `lesson`, `story`, `role` or `ad`. Lessons take an `audio_url` (upload the MP3 to Storage → photos) and `meta` like `{"minutes": 12, "chapters": [{"t": "Intro", "at": 0}]}`. Roles take `link` and `meta` `{"org": "…", "place": "…", "type": "Full time"}`. Ads take `partner` and `link`; Pro sees at most two, Premium none.
+- `episodes`: for a story, one row per episode (`story_id`, `n`, `title`, `body`). Episodes 1–2 are free, the rest 20 coins each.
+- `therapists`: add a psychologist's profile id with their weekly `slots` like `[{"day": 2, "start": "18:00"}]` (1 = Monday), and set `is_therapist` on their profile. Give a cardholder therapy time with `profiles.therapy_minutes` (per month).
+
+News and The Corner still come from WordPress posts.
 
 ## How a card gets switched on
 
@@ -43,9 +59,10 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 ## Map
 
 ```
-api/        Vercel functions: card (public page), activate, wp (from WordPress), me, mail, site, n (shared stories)
+api/        Vercel functions: card (public page), activate, wp (from WordPress), me, mail, site, n (shared stories),
+            event (invites), coins (Paystack), google (Calendar), cron (daily 7:30 job)
 server/     shared server code: signing, card links, the card page HTML, mail
-src/        the app: screens/ (Unlock, Today, Network, Card, Discover, Me), ui/, lib/
+src/        the app: screens/ (Unlock, Today, Plan, Network, Card, Discover, Me, Private), ui/, lib/
 supabase/   schema.sql (tables, row-level security, coins and community rules)
 ```
 

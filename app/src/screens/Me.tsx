@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { auth, db, server, DEMO, WP_URL } from '../lib/data';
-import type { Coin, Note, Profile } from '../lib/types';
-import { ago, dayMonth, initials, lagosToday } from '../lib/format';
+import type { Bundle, Coin, Note, Profile } from '../lib/types';
+import { ago, dayMonth, initials, lagosToday, naira } from '../lib/format';
 import { Bar, CountUp, Empty, ErrorNote, Field, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
 import { Scanner } from '../ui/Scanner';
 
@@ -15,6 +15,8 @@ export default function Me() {
   if (m('/me/meetings')) return <BookingPage />;
   if (m('/me/alerts')) return <AlertSettings />;
   if (m('/me/coins')) return <Coins />;
+  if (m('/me/buy')) return <BuyCoins />;
+  if (m('/me/accounts')) return <Accounts />;
   if (m('/me/scan')) return <ScanWebsite />;
   if (m('/notifications')) return <Notifications />;
   if (m('/approve')) return <Approve />;
@@ -49,7 +51,7 @@ function Hub() {
       <div className="tile" style={{ marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div><p className="k">Coins</p><p className="big" style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 10 }}><span className="coin" style={{ width: 22, height: 22 }} /><CountUp to={balance} /></p></div>
-          <Link to="/me/coins" className="small u">History</Link>
+          <span style={{ display: 'flex', gap: 14 }}><Link to="/me/buy" className="small u">Buy</Link><Link to="/me/coins" className="small u">History</Link></span>
         </div>
         <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={claimed || busy} onClick={claim}>
           {claimed ? `Claimed today · ${me.streak}-day streak` : `Claim today’s ${me.tier === 'premium' ? 20 : 10} coins`}
@@ -63,8 +65,11 @@ function Hub() {
 
       <nav className="list" style={{ marginTop: 16 }}>
         {([
+          ['/private', 'lock', 'Private space', 'Mood, journal and therapy. Kept apart from everything else'],
+          ['/money', 'wallet', 'Money', 'Spending envelopes, savings goal, bill reminders'],
           ['/me/email', 'mail', 'Email', me.tier === 'premium' ? (me.mailbox ? me.mailbox.address : 'Connect your own mailbox') : `${me.email_handle}@tsbcard.ng`],
           ['/me/meetings', 'cal', 'Booking page', 'Hours, lengths, Meet and Zoom links'],
+          ['/me/accounts', 'link', 'Connected accounts', 'Google Calendar and Meet, Zoom, WhatsApp'],
           ['/me/alerts', 'bell', 'Notifications', `Card visits ${me.notify.visits === 'off' ? 'off' : me.notify.visits} · briefing ${me.notify.briefing ? 'on' : 'off'}`],
           ['/me/scan', 'scan', 'Sign in on tsbcard.ng', 'Scan the code on the website’s sign-in page'],
           ['/card/orders', 'box', 'Orders', 'Delivery and proofs'],
@@ -203,14 +208,106 @@ function AlertSettings() {
     <div className="screen">
       <Bar title="Notifications" />
       <p className="k">Card visits</p>
-      <div style={{ marginTop: 8 }}><Seg value={n.visits} onChange={(v) => save({ ...n, visits: v })} options={[['hourly', 'Hourly'], ['daily', 'Daily'], ['off', 'Off']]} /></div>
+      <div style={{ marginTop: 8 }}><Seg value={n.visits === 'off' ? 'off' : 'daily'} onChange={(v) => save({ ...n, visits: v })} options={[['daily', 'Daily summary'], ['off', 'Off']]} /></div>
       <p className="tiny" style={{ marginTop: 6 }}>Visits arrive as a summary, never one by one.</p>
       <div className="list" style={{ marginTop: 16 }}>
         {([['emails', 'Emails from your page', 'Straight away'], ['meetings', 'Meetings booked', 'Straight away'], ['briefing', 'Morning business briefing', 'Every day at 7:30']] as const).map(([k, t, s]) => (
           <div className="pill-row" key={k}><span className="list__main"><span className="list__t">{t}</span><span className="list__s">{s}</span></span><Switch on={n[k]} onChange={(v) => save({ ...n, [k]: v })} label={t} /></div>
         ))}
+        <div className="pill-row"><span className="list__main"><span className="list__t">Quiet hours</span><span className="list__s">No pushes from 22:00 to 07:00</span></span><Switch on={!!n.quiet} onChange={(v) => save({ ...n, quiet: v })} label="Quiet hours" /></div>
         <div className="pill-row"><span className="list__main"><span className="list__t">Private reminders</span><span className="list__s">Always shown as “You have a reminder”, never the details</span></span><Icon n="lock" s={18} /></div>
       </div>
+      <PushSwitch />
+    </div>
+  );
+}
+
+/** Web push on this phone. On iPhone it needs the app added to the Home Screen first. */
+function PushSwitch() {
+  const { toast } = useApp();
+  const key = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+  const [on, setOn] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const { busy, err, run } = useAction();
+  const enable = () => run(async () => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can’t show notifications. On iPhone, add TSB to your Home Screen first (Share → Add to Home Screen).');
+    if (!key) throw new Error(DEMO ? 'Demo: push turns on once the app is live.' : 'Push isn’t switched on yet (VITE_VAPID_PUBLIC_KEY).');
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked. Allow them in your browser settings.');
+    const reg = await navigator.serviceWorker.ready;
+    const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4));
+    const sub = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) })).toJSON();
+    await db.upsert('push_subs', { endpoint: sub.endpoint, keys: sub.keys });
+    setOn(true); toast('Notifications on for this phone.');
+  });
+  return (
+    <div className="tile" style={{ marginTop: 20 }}>
+      <p style={{ fontWeight: 600 }}>Notifications on this phone</p>
+      <p className="small" style={{ marginTop: 4 }}>{on ? 'On. Emails and meetings arrive straight away; visits as one summary.' : 'Get emails, meetings and your visit summary as phone notifications.'}</p>
+      {!on && <button className="btn btn--sm" style={{ marginTop: 12 }} disabled={busy} onClick={enable}>Turn on</button>}
+      {err && <p className="err">{err}</p>}
+    </div>
+  );
+}
+
+// ---------- J3: buy coins. Web: Paystack. Native builds swap this for App Store / Play billing. ----------
+function BuyCoins() {
+  const { toast } = useApp();
+  const ref = new URLSearchParams(location.search).get('ref');
+  const { data } = useLoad(() => server<{ bundles: Bundle[]; on: boolean }>('coins?a=bundles', {}));
+  const [pick, setPick] = useState('b2');
+  const { busy, err, run } = useAction();
+  const { data: done } = useLoad(async () => (ref ? server<{ coins: number }>('coins?a=verify', { reference: ref }).then((r) => { toast(`${r.coins.toLocaleString('en-NG')} coins added.`); return r.coins; }).catch(() => -1) : 0), [ref]);
+  const b = data?.bundles.find((x) => x.id === pick);
+  return (
+    <div className="screen">
+      <Bar title="Buy coins" back="/me" />
+      {done && done > 0 ? <div className="tile" style={{ marginBottom: 16 }}><p style={{ fontWeight: 600 }}>{done.toLocaleString('en-NG')} coins added.</p></div> : null}
+      {done === -1 && <p className="err" style={{ marginBottom: 12 }}>We couldn’t confirm that payment yet. If you were charged, the coins arrive within a few minutes.</p>}
+      {!data ? <Skeleton rows={4} /> : (
+        <>
+          <div className="stack" style={{ ['--s' as string]: '8px' }} role="radiogroup" aria-label="Bundles">
+            {data.bundles.map((x) => (
+              <button key={x.id} role="radio" aria-checked={x.id === pick} className="tile" onClick={() => setPick(x.id)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', borderColor: x.id === pick ? 'var(--gold)' : undefined, color: 'inherit' }}>
+                <span className="coin" style={{ width: 20, height: 20 }} />
+                <span className="list__main"><span className="list__t">{x.coins.toLocaleString('en-NG')} coins</span>{x.popular && <span className="k k--gold">Popular</span>}</span>
+                <b>{naira(x.naira)}</b>
+              </button>
+            ))}
+          </div>
+          <button className="btn btn--fill btn--block" style={{ marginTop: 18 }} disabled={busy || !b} onClick={() => run(async () => { const r = await server<{ url: string }>('coins?a=buy', { bundle: pick }); location.href = r.url; })}>Pay {b ? naira(b.naira) : ''}</button>
+          {err && <p className="err">{err}</p>}
+          <p className="tiny" style={{ marginTop: 12 }}>Paid securely with Paystack: card, bank transfer or USSD. Coins never expire. Earn them free too: daily streak and Community posts.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- D4: connected accounts ----------
+function Accounts() {
+  const { me, toast } = useApp();
+  const status = new URLSearchParams(location.search).get('google');
+  const { data, reload } = useLoad(() => db.list<{ provider: string; email: string }>('connections'));
+  const google = data?.find((c) => c.provider === 'google');
+  const { busy, err, run } = useAction();
+  return (
+    <div className="screen">
+      <Bar title="Connected accounts" back="/me" />
+      {status === 'on' && <p className="ok" style={{ marginBottom: 12 }}>Google Calendar is connected.</p>}
+      {status === 'failed' && <p className="err" style={{ marginBottom: 12 }}>Google didn’t connect. Please try again.</p>}
+      <div className="list">
+        <div className="pill-row">
+          <Icon n="cal" />
+          <span className="list__main"><span className="list__t">Google Calendar and Meet</span><span className="list__s">{google ? `Connected${google.email ? ` as ${google.email}` : ''}. Bookings go in your calendar with a Meet link, and busy times are hidden from your page.` : 'Bookings from your page go into your calendar with their own Meet link.'}</span></span>
+          {google
+            ? <button className="btn btn--sm" disabled={busy} onClick={() => run(async () => { await server('google?a=disconnect', {}); await reload(); toast('Google disconnected.'); })}>Disconnect</button>
+            : <button className="btn btn--sm" disabled={busy} onClick={() => run(async () => { const r = await server<{ url: string }>('google?a=start', {}); location.href = r.url; })}>Connect</button>}
+        </div>
+        <Link to="/me/meetings" className="pill-row"><Icon n="video" /><span className="list__main"><span className="list__t">Zoom</span><span className="list__s">{me.zoom_link ? 'Your Zoom link is added' : 'Add your personal meeting link'}</span></span><Icon n="chev" s={18} /></Link>
+        <Link to="/me/profile" className="pill-row"><Icon n="wa" /><span className="list__main"><span className="list__t">WhatsApp</span><span className="list__s">{me.phone ? `Chat buttons use ${me.phone}` : 'Add your number'}</span></span><Icon n="chev" s={18} /></Link>
+        <div className="pill-row"><Icon n="mail" /><span className="list__main"><span className="list__t">Gmail</span><span className="list__s">Email from your page already reaches your inbox through your TSB address. Two-way Gmail sync comes after Google’s review.</span></span></div>
+      </div>
+      {err && <p className="err">{err}</p>}
+      <p className="tiny" style={{ marginTop: 14 }}>TSB only shows conversations that started on your page. It never reads the rest of your inbox.</p>
     </div>
   );
 }
@@ -224,7 +321,7 @@ function Notifications() {
     if (unread.length) { await Promise.all(unread.map((x) => db.update('notifications', { id: x.id }, { read_at: new Date().toISOString() }))); setUnread(0); }
     return list;
   });
-  const icon: Record<string, string> = { email: 'mail', booking: 'cal', visits: 'card', details: 'user', coins: 'star', private: 'lock', order: 'box', exchange: 'swap' };
+  const icon: Record<string, string> = { email: 'mail', booking: 'cal', visits: 'card', details: 'user', coins: 'star', private: 'lock', order: 'box', exchange: 'swap', rsvp: 'cal', briefing: 'compass' };
   return (
     <div className="screen">
       <Bar title="Notifications" />

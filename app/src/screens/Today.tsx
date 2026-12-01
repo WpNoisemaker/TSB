@@ -2,22 +2,23 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../lib/data';
-import type { Booking, Coin, Contact, PageEvent, Task } from '../lib/types';
-import { greeting, firstName, longDate, lagosToday, weekday, time, initials, plural } from '../lib/format';
+import type { Booking, Coin, Contact, Mood, PageEvent, Task } from '../lib/types';
+import { greeting, firstName, longDate, lagosToday, weekday, time, initials, plural, onDay } from '../lib/format';
 import { Check, CountUp, ErrorNote, Icon, Skeleton, useApp, useLoad } from '../ui/kit';
 
 export default function Today() {
   const { me, unread } = useApp();
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data, error, reload, setData } = useLoad(async () => {
-    const [events, bookings, contacts, tasks, coins] = await Promise.all([
+    const [events, bookings, contacts, tasks, coins, moods] = await Promise.all([
       db.list<PageEvent>('page_events', { gte: ['created_at', since], limit: 2000 }),
       db.list<Booking>('bookings', { gte: ['starts_at', new Date().toISOString()], order: ['starts_at', true], limit: 3 }),
       db.list<Contact>('contacts', { order: ['created_at', false], limit: 300 }),
-      db.list<Task>('tasks', { eq: { due: lagosToday() }, order: ['at', true] }),
+      db.list<Task>('tasks', { order: ['at', true], limit: 500 }),
       db.list<Coin>('coins', { limit: 2000 }),
+      db.list<Mood>('moods', { eq: { day: lagosToday() } }),
     ]);
-    return { events, bookings, contacts, tasks, coins };
+    return { events, bookings, contacts, tasks: tasks.filter((t) => onDay(t, lagosToday())), coins, mood: moods[0]?.score ?? 0 };
   });
   const [adding, setAdding] = useState('');
 
@@ -42,7 +43,7 @@ export default function Today() {
     const title = adding.trim();
     if (!title) return;
     setAdding('');
-    const t = await db.insert<Task>('tasks', { title, due: today, done: false });
+    const t = await db.insert<Task>('tasks', { title, due: today, done: false, repeat: '', private: false, remind_at: null });
     setData({ ...data, tasks: [...data.tasks, t] });
   };
 
@@ -96,12 +97,26 @@ export default function Today() {
       </section>
 
       <section className="sec">
+        <div className="sec__h"><span className="k">How are you today?</span><span className="k"><Icon n="lock" s={12} /> Only you</span></div>
+        <div className="moods" role="group" aria-label="Mood">
+          {['Low', 'Meh', 'Okay', 'Good', 'Great'].map((l, i) => (
+            <button key={l} aria-pressed={data.mood === i + 1} onClick={async () => { setData({ ...data, mood: i + 1 }); await db.upsert('moods', { day: today, score: i + 1 }); }}><span>{i + 1}</span>{l}</button>
+          ))}
+        </div>
+      </section>
+
+      <div className="btns btns--2" style={{ marginTop: 16 }}>
+        <Link to="/planner" className="btn btn--sm"><Icon n="cal" s={16} />Planner</Link>
+        <Link to="/focus" className="btn btn--sm"><Icon n="clock" s={16} />Focus session</Link>
+      </div>
+
+      <section className="sec">
         <div className="sec__h"><span className="k">Today’s list</span><span className="k">{plural(data.tasks.filter((t) => t.done).length, 'done', 'done')} of {data.tasks.length}</span></div>
         <ul className="list">
           {data.tasks.map((t) => (
             <li key={t.id} className={t.done ? 'done' : ''}>
               <Check on={t.done} onChange={() => toggle(t)} label={t.title} />
-              <span className="list__main"><span className="list__t" style={{ fontWeight: 500 }}>{t.title}</span></span>
+              <span className="list__main"><span className="list__t" style={{ fontWeight: 500 }}>{t.private && <Icon n="lock" s={13} />} {t.title}</span></span>
               {t.at && <span className="list__end">{t.at.slice(0, 5)}</span>}
             </li>
           ))}

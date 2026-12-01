@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { db } from '../lib/data';
 import type { Task } from '../lib/types';
-import { lagosToday } from '../lib/format';
+import { addDays, lagosToday, onDay } from '../lib/format';
 import { Bar, Check, Field, Icon, Seg, Sheet, Skeleton, Switch, useApp, useLoad } from '../ui/kit';
 import { useLocation } from 'react-router-dom';
 
@@ -10,11 +10,6 @@ export default function Plan() {
   return useLocation().pathname.startsWith('/focus') ? <Focus /> : <Planner />;
 }
 
-const addDays = (iso: string, n: number) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-const dow = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
-/** Does a task show on this day? One-off on its date; repeating from its date on. */
-export const onDay = (t: Task, d: string) =>
-  t.due === d || (!!t.repeat && d > t.due && (t.repeat === 'daily' || (t.repeat === 'weekdays' && dow(d) % 6 !== 0) || (t.repeat === 'weekly' && dow(d) === dow(t.due))));
 /** The next date a repeating task is due after it's done. */
 const nextDue = (t: Task, from: string) => { let d = addDays(from, 1); while (!onDay({ ...t, due: from }, d)) d = addDays(d, 1); return d; };
 

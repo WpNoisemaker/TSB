@@ -23,6 +23,8 @@ const P: Record<string, string> = {
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 12l2-1.5-2-3.5-2.4.6a7 7 0 0 0-1.7-1L14.5 4h-5l-.4 2.6a7 7 0 0 0-1.7 1L5 7 3 10.5 5 12l-2 1.5L5 17l2.4-.6a7 7 0 0 0 1.7 1l.4 2.6h5l.4-2.6a7 7 0 0 0 1.7-1L19 17l2-3.5z',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
   reply: 'M10 8L4 13l6 5M4 13h11a5 5 0 0 1 5 5v1', more: 'M5 12h.01M12 12h.01M19 12h.01', download: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+  wallet: 'M3 7h16v12H3zM3 7l12-3v3M15 13h2', briefcase: 'M3 8h18v11H3zM9 8V5h6v3', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', pause: 'M8 5v14M16 5v14', book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5',
   swap: 'M7 7h13l-4-4M17 17H4l4 4', play: 'M7 4l13 8-13 8z', out: 'M15 4h5v16h-5M10 8l-4 4 4 4M6 12h11',
 };
 export function Icon({ n, s = 20, w = 1.7 }: { n: keyof typeof P | string; s?: number; w?: number }) {

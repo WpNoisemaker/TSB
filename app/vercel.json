@@ -17,7 +17,7 @@
       "destination": "/api/event?t=:token"
     },
     {
-      "source": "/((?!api/|assets/|icons/|sw.js|manifest.webmanifest|favicon).*)",
+      "source": "/((?!api/|assets/|icons/|sw.js|manifest.webmanifest|favicon|e/|c/|n/).*)",
       "destination": "/index.html"
     }
   ],

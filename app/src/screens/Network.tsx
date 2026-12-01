@@ -1,10 +1,10 @@
 // C1–C4, D1–D3: People, a contact, log a card, exchange cards, inbox, email, meetings.
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
-import { db, server } from '../lib/data';
-import type { Booking, Contact, Message, Pack, Stage } from '../lib/types';
+import { db, server, DEMO } from '../lib/data';
+import type { Booking, Contact, Message, Pack, Rsvp, Stage, TsbEvent } from '../lib/types';
 import { ago, dayMonth, initials, lagosToday, ordinal, time, weekday, firstName } from '../lib/format';
-import { cardToken, parseVcf } from '../lib/platform';
+import { cardToken, parseVcf, share } from '../lib/platform';
 import { Bar, Empty, ErrorNote, Field, Icon, Seg, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
 import { Scanner } from '../ui/Scanner';
 
@@ -16,13 +16,15 @@ export default function Network() {
   if (m('/inbox/new')) return <Compose />;
   if (m('/inbox/:id')) return <Thread />;
   if (m('/exchange')) return <Exchange />;
+  if (m('/events/new')) return <NewEvent />;
+  if (m('/events/:id')) return <EventView />;
   return <Hub />;
 }
 
 function Hub() {
   const { pathname } = useLocation();
   const nav = useNavigate();
-  const tab = pathname.startsWith('/inbox') ? 'inbox' : pathname.startsWith('/meetings') ? 'meetings' : 'people';
+  const tab = pathname.startsWith('/inbox') ? 'inbox' : pathname.startsWith('/meetings') ? 'meetings' : pathname.startsWith('/events') ? 'events' : 'people';
   const { data: unread } = useLoad(() => db.list<Message>('messages', { limit: 200 }).then((m) => m.filter((x) => !x.read_at && x.direction === 'in').length));
   return (
     <div className="screen">
@@ -30,8 +32,8 @@ function Hub() {
         <h1 className="h1" style={{ fontSize: 30 }}>Network</h1>
         <Link to="/network/new" className="btn btn--fill btn--sm"><Icon n="card" s={16} />Log a card</Link>
       </div>
-      <Seg value={tab} onChange={(v) => nav(v === 'people' ? '/network' : `/${v}`)} options={[['people', 'People'], ['inbox', `Inbox${unread ? ` · ${unread}` : ''}`], ['meetings', 'Meetings']]} />
-      <div style={{ marginTop: 16 }}>{tab === 'people' ? <People /> : tab === 'inbox' ? <Inbox /> : <Meetings />}</div>
+      <Seg value={tab} onChange={(v) => nav(v === 'people' ? '/network' : `/${v}`)} options={[['people', 'People'], ['inbox', `Inbox${unread ? ` · ${unread}` : ''}`], ['meetings', 'Meetings'], ['events', 'Events']]} />
+      <div style={{ marginTop: 16 }}>{tab === 'people' ? <People /> : tab === 'inbox' ? <Inbox /> : tab === 'meetings' ? <Meetings /> : <Events />}</div>
     </div>
   );
 }
@@ -400,5 +402,103 @@ function Meetings() {
         <p className="small u" style={{ marginTop: 8 }}>Change hours, lengths and links</p>
       </Link>
     </>
+  );
+}
+
+// ---------- C5 Events: invites, RSVPs, guest list ----------
+const inviteUrl = (e: TsbEvent) => `${DEMO ? 'https://app.tsbcard.ng' : location.origin}/e/${e.token}`;
+const whenLong = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+function Events() {
+  const { data, error, reload } = useLoad(async () => {
+    const [events, rsvps] = await Promise.all([db.list<TsbEvent>('events', { order: ['starts_at', true] }), db.list<Rsvp>('rsvps', { limit: 2000 })]);
+    return { events, rsvps };
+  });
+  if (!data) return error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />;
+  return (
+    <>
+      <div className="list">
+        {data.events.map((e) => {
+          const yes = data.rsvps.filter((r) => r.event_id === e.id && r.answer === 'yes').length;
+          return (
+            <Link key={e.id} to={`/events/${e.id}`}>
+              <span className="av av--time">{weekday(e.starts_at)}<b>{dayMonth(e.starts_at).split(' ')[0]}</b></span>
+              <span className="list__main"><span className="list__t">{e.title}</span><span className="list__s">{time(e.starts_at)}{e.place ? ` · ${e.place}` : ''} · {yes} going</span></span>
+              <Icon n="chev" s={18} />
+            </Link>
+          );
+        })}
+        {!data.events.length && <p className="small" style={{ padding: '16px 0' }}>No events yet. Invite people to a breakfast, a launch or a meetup. They answer from a link, no app needed.</p>}
+      </div>
+      <Link to="/events/new" className="btn btn--fill btn--block" style={{ marginTop: 16 }}><Icon n="plus" s={18} />New event</Link>
+      <p className="tiny" style={{ marginTop: 10 }}>TSB handles the invite and the guest list. The event happens at your venue.</p>
+    </>
+  );
+}
+
+function NewEvent() {
+  const nav = useNavigate();
+  const [f, setF] = useState({ title: '', date: '', at: '18:00', place: '', details: '' });
+  const { busy, err, run } = useAction();
+  const save = () => run(async () => {
+    if (!f.title.trim() || !f.date) throw new Error('Add a name and a date.');
+    const e = await db.insert<TsbEvent>('events', { title: f.title.trim(), starts_at: new Date(`${f.date}T${f.at || '18:00'}:00+01:00`).toISOString(), place: f.place.trim(), details: f.details.trim(), ...(DEMO ? { token: Math.random().toString(16).slice(2) } : {}) });
+    nav(`/events/${e.id}`, { replace: true });
+  });
+  return (
+    <div className="screen">
+      <Bar title="New event" />
+      <Field label="Name"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Founders’ breakfast" /></Field>
+      <div className="grid2">
+        <Field label="Date"><input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label="Time (WAT)"><input className="input" type="time" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} /></Field>
+      </div>
+      <Field label="Where"><input className="input" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} /></Field>
+      <Field label="Details (optional)"><textarea className="input" rows={4} value={f.details} onChange={(e) => setF({ ...f, details: e.target.value })} /></Field>
+      <button className="btn btn--fill btn--block" style={{ marginTop: 18 }} disabled={busy} onClick={save}>Create and get the invite link</button>
+      {err && <p className="err">{err}</p>}
+    </div>
+  );
+}
+
+function EventView() {
+  const id = useLocation().pathname.split('/').pop();
+  const { toast } = useApp();
+  const { data, error, reload } = useLoad(async () => {
+    const e = await db.one<TsbEvent>('events', { id });
+    return { e, rsvps: e ? await db.list<Rsvp>('rsvps', { eq: { event_id: e.id }, order: ['created_at', false] }) : [] };
+  }, [id]);
+  const [msg, setMsg] = useState('');
+  const { busy, err, run } = useAction();
+  if (!data) return <><Bar />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</>;
+  if (!data.e) return <><Bar /><Empty title="Event not found." /></>;
+  const e = data.e;
+  const by = (a: Rsvp['answer']) => data.rsvps.filter((r) => r.answer === a);
+  return (
+    <div className="screen">
+      <Bar title="Event" />
+      <p className="k">{whenLong(e.starts_at)}</p>
+      <h1 className="h2" style={{ marginTop: 6 }}>{e.title}</h1>
+      {e.place && <p className="small" style={{ marginTop: 4 }}>{e.place}</p>}
+      <div className="stats" style={{ marginTop: 18 }}>
+        <div className="stat"><b>{by('yes').length}</b><span>Going</span></div>
+        <div className="stat"><b>{by('maybe').length}</b><span>Maybe</span></div>
+        <div className="stat"><b>{by('no').length}</b><span>Can’t go</span></div>
+      </div>
+      <button className="btn btn--fill btn--block" style={{ marginTop: 18 }} onClick={async () => { const r = await share({ title: e.title, text: `You’re invited: ${e.title}, ${whenLong(e.starts_at)}`, url: inviteUrl(e) }); if (r === 'copied') toast('Invite link copied.'); }}><Icon n="share" s={18} />Share the invite</button>
+      <section className="sec">
+        <div className="sec__h"><span className="k">Guest list</span><span className="k">{data.rsvps.length}</span></div>
+        <ul className="list">
+          {data.rsvps.map((r) => <li key={r.id}><span className="av">{initials(r.name)}</span><span className="list__main"><span className="list__t">{r.name}</span>{r.email && <span className="list__s">{r.email}</span>}</span><span className={`tag${r.answer === 'yes' ? ' tag--fill' : ''}`}>{r.answer === 'yes' ? 'Going' : r.answer === 'maybe' ? 'Maybe' : 'Can’t go'}</span></li>)}
+          {!data.rsvps.length && <li><span className="list__main small">No answers yet. Share the invite link.</span></li>}
+        </ul>
+      </section>
+      <section className="sec">
+        <div className="sec__h"><span className="k">Message guests</span></div>
+        <textarea className="input" rows={3} placeholder="Parking is behind the main building." value={msg} onChange={(x) => setMsg(x.target.value)} aria-label="Message to guests" />
+        <button className="btn btn--sm" style={{ marginTop: 10 }} disabled={busy || !msg.trim()} onClick={() => run(async () => { const r = await server<{ sent: number }>('me', { a: 'event-message', event: e.id, text: msg }); setMsg(''); toast(`Sent to ${r.sent} guest${r.sent === 1 ? '' : 's'} who left an email.`); })}>Email everyone going or maybe</button>
+        {err && <p className="err">{err}</p>}
+      </section>
+    </div>
   );
 }
