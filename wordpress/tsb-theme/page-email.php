@@ -6,7 +6,7 @@ $d = tsb_email_domain();
 <section class="sec wrap page-top">
 	<p class="eyebrow">Email</p>
 	<h1 class="display display--md">An address that matches the card.</h1>
-	<p class="lede">People who scan your card can email you from your page. Those emails, and everything else sent to your address, land in the TSB app. Pro comes with an official @<?php echo esc_html( $d ); ?> address. Premium brings the domain you already use.</p>
+	<p class="lede">People who scan your card can email you from your page. Those emails, and everything else sent to your address, land in the TSB App. Pro comes with an official @<?php echo esc_html( $d ); ?> address. Premium brings the domain you already use.</p>
 	<?php get_template_part( 'parts/email' ); ?>
 </section>
 <section class="sec wrap">

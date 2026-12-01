@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TSB Core
  * Description: Prices and links in one place, the order intake for TSB Card (WooCommerce), and the pages the theme expects.
- * Version: 0.3.1
+ * Version: 0.4.0
  * Author: Tech Utility Tools
  * Requires PHP: 8.1
  * Text Domain: tsb
@@ -11,7 +11,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'TSB_CORE_FILE', __FILE__ );
-define( 'TSB_CORE_VERSION', '0.3.1' );
+define( 'TSB_CORE_VERSION', '0.4.0' );
 
 require __DIR__ . '/inc/settings.php';
 require __DIR__ . '/inc/order.php';

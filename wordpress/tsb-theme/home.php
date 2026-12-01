@@ -5,9 +5,20 @@ get_header();
 ?>
 <section class="wrap blog-index">
 	<header class="blog__head">
-		<p class="eyebrow"><?php echo is_category() ? esc_html( single_cat_title( '', false ) ) : 'The TSB blog'; ?></p>
-		<h1 class="h1">Notes on being remembered.</h1>
-		<p class="lede">Introductions, follow-ups and what happens after someone takes your card.</p>
+		<p class="eyebrow"><?php echo is_category() ? esc_html( single_cat_title( '', false ) ) : 'Business news'; ?></p>
+		<h1 class="h1">The day’s business, briefly.</h1>
+		<p class="lede">Short, sourced stories on Nigerian and African business. Free for everyone to read; the discussion belongs to cardholders in the TSB App.</p>
+		<?php
+		$cats = get_categories( array( 'hide_empty' => true, 'exclude' => array( (int) get_option( 'default_category' ) ) ) );
+		if ( $cats ) :
+			?>
+			<nav class="chips" aria-label="Topics">
+				<a href="<?php echo esc_url( tsb_url( 'blog' ) ); ?>"<?php echo is_category() ? '' : ' aria-current="page"'; ?>>All</a>
+				<?php foreach ( $cats as $c ) : ?>
+					<a href="<?php echo esc_url( get_category_link( $c ) ); ?>"<?php echo is_category( $c->term_id ) ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $c->name ); ?></a>
+				<?php endforeach; ?>
+			</nav>
+		<?php endif; ?>
 	</header>
 	<?php if ( have_posts() ) : ?>
 		<div class="posts">

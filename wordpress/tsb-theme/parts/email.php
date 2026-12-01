@@ -7,7 +7,7 @@ $d = tsb_email_domain();
 	<article class="mail__card">
 		<p class="eyebrow">TSB Pro</p>
 		<p class="mail__addr">bello<b>@<?php echo esc_html( $d ); ?></b></p>
-		<p>An official address that comes with your cards. Send and reply from the TSB app. Everything that arrives is forwarded to your Gmail or Yahoo too.</p>
+		<p>An official address that comes with your cards. Send and reply from the TSB App. Everything that arrives is forwarded to your Gmail or Yahoo too.</p>
 		<ol class="flow">
 			<li><?php echo tsb_icon( 'mail', 16 ); // phpcs:ignore ?>Someone writes to bello@<?php echo esc_html( $d ); ?></li>
 			<li><?php echo tsb_icon( 'forward', 16 ); // phpcs:ignore ?>It lands in your TSB inbox and your Gmail or Yahoo</li>

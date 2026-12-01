@@ -14,7 +14,7 @@
 defined( 'ABSPATH' ) || exit;
 
 function tsb_app_secret(): string {
-	return (string) ( tsb_settings()['app_secret'] ?? '' );
+	return trim( (string) ( tsb_settings()['app_secret'] ?? '' ) );
 }
 
 function tsb_app_url(): string {

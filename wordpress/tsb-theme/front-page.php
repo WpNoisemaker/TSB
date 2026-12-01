@@ -7,7 +7,7 @@ $d = tsb_email_domain();
 	<div class="hero__in">
 		<div class="hero__copy">
 			<div>
-				<p class="eyebrow">TSB cards · from <?php echo esc_html( tsb_price( 'pro' ) ); ?> · pay once</p>
+				<p class="eyebrow">TSB Cards · from <?php echo esc_html( tsb_price( 'pro' ) ); ?> · pay once</p>
 				<h1 class="display">Be <span class="bracket">remembered.</span></h1>
 				<p class="lede">A card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once. It’s yours.</p>
 			</div>
@@ -40,7 +40,7 @@ $d = tsb_email_domain();
 </section>
 
 <section class="sec wrap">
-	<?php tsb_section_head( 'TSB vs a regular card', 'A paper card says hello. A TSB card keeps the conversation going.', 'Regular complimentary cards get handed over, then forgotten. Here’s what changes when yours opens a page and reports back.' ); ?>
+	<?php tsb_section_head( 'TSB vs a regular card', 'A paper card says hello. A TSB Card keeps the conversation going.', 'Regular complimentary cards get handed over, then forgotten. Here’s what changes when yours opens a page and reports back.' ); ?>
 	<?php get_template_part( 'parts/versus' ); ?>
 </section>
 
@@ -50,7 +50,7 @@ $d = tsb_email_domain();
 </section>
 
 <section class="sec wrap" id="email">
-	<?php tsb_section_head( 'Email', 'An address that matches the card.', 'Every card comes with email that works inside the TSB app. Pro gets an official @' . esc_html( $d ) . ' address. Premium brings your own domain.' ); ?>
+	<?php tsb_section_head( 'Email', 'An address that matches the card.', 'Every card comes with email that works inside the TSB App. Pro gets an official @' . esc_html( $d ) . ' address. Premium brings your own domain.' ); ?>
 	<?php get_template_part( 'parts/email' ); ?>
 	<p class="note"><a class="link" href="<?php echo esc_url( tsb_url( 'email' ) ); ?>">How email works →</a></p>
 </section>
