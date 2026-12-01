@@ -36,6 +36,13 @@ function tsb_setting_fields(): array {
 		'App connection'               => array(
 			'app_secret'       => array( 'Shared secret (the same value as TSB_SECRET on Vercel)', '' ),
 		),
+		'Site email (cPanel mailbox)'  => array(
+			'smtp_host'        => array( 'Outgoing server, e.g. mail.tsbcard.ng', '' ),
+			'smtp_port'        => array( 'Port (465, or 587)', 465 ),
+			'smtp_user'        => array( 'Mailbox, e.g. hello@tsbcard.ng', '' ),
+			'smtp_pass'        => array( 'Mailbox password', '' ),
+			'smtp_from_name'   => array( 'Sender name', 'TSB Card' ),
+		),
 	);
 }
 
@@ -66,9 +73,17 @@ add_action(
 			array(
 				'sanitize_callback' => function ( $in ) {
 					$out = array();
+					$old = (array) get_option( 'tsb_settings', array() );
 					foreach ( tsb_setting_fields() as $fields ) {
 						foreach ( $fields as $key => $f ) {
-							$v           = $in[ $key ] ?? '';
+							$v = $in[ $key ] ?? '';
+							if ( tsb_is_hidden_setting( $key ) ) {
+								// Kept exactly as typed: sanitize_text_field() would strip characters such as % or <
+								// and the signature would never match. Left blank = keep the saved value.
+								$v           = trim( (string) $v );
+								$out[ $key ] = '' === $v ? (string) ( $old[ $key ] ?? '' ) : $v;
+								continue;
+							}
 							$out[ $key ] = is_int( $f[1] ) ? absint( $v ) : ( str_ends_with( $key, '_url' ) ? esc_url_raw( $v ) : sanitize_text_field( $v ) );
 						}
 					}
@@ -80,23 +95,123 @@ add_action(
 	}
 );
 
+/** Secrets and passwords: never printed back into the page, kept exactly as typed. */
+function tsb_is_hidden_setting( string $key ): bool {
+	return str_ends_with( $key, '_secret' ) || str_ends_with( $key, '_pass' );
+}
+
 function tsb_settings_page(): void {
 	$o = tsb_settings();
-	echo '<div class="wrap"><h1>TSB Card</h1><p>Prices and links set here show on the website and in the app.</p><form method="post" action="options.php">';
+	echo '<div class="wrap"><h1>TSB Card</h1>';
+	$notice = get_transient( 'tsb_notice_' . get_current_user_id() );
+	if ( $notice ) {
+		delete_transient( 'tsb_notice_' . get_current_user_id() );
+		printf( '<div class="notice notice-%s"><p>%s</p></div>', $notice[0] ? 'success' : 'error', esc_html( $notice[1] ) );
+	}
+	echo '<p>Prices and links set here show on the website and in the app.</p><form method="post" action="options.php">';
 	settings_fields( 'tsb' );
 	foreach ( tsb_setting_fields() as $group => $fields ) {
-		echo '<h2>' . esc_html( $group ) . '</h2><table class="form-table">';
+		echo '<h2>' . esc_html( $group ) . '</h2>';
+		if ( 'Site email (cPanel mailbox)' === $group ) {
+			echo '<p>Fixes “Could not instantiate mail function”. Fill these in with a mailbox from cPanel → Email Accounts → Connect Devices, and every email the site sends (orders, sign-in codes, Woo emails) goes out through that mailbox. Leave the server empty to switch it off.</p>';
+		}
+		echo '<table class="form-table">';
 		foreach ( $fields as $key => $f ) {
+			$hidden = tsb_is_hidden_setting( $key );
 			printf(
-				'<tr><th><label for="tsb_%1$s">%2$s</label></th><td><input id="tsb_%1$s" name="tsb_settings[%1$s]" value="%3$s" class="regular-text" type="%4$s"></td></tr>',
+				'<tr><th><label for="tsb_%1$s">%2$s</label></th><td><input id="tsb_%1$s" name="tsb_settings[%1$s]" value="%3$s" class="regular-text" type="%4$s" autocomplete="off"%5$s></td></tr>',
 				esc_attr( $key ),
 				esc_html( $f[0] ),
-				esc_attr( $o[ $key ] ),
-				is_int( $f[1] ) ? 'number' : ( str_ends_with( $key, '_secret' ) ? 'password' : 'text' )
+				$hidden ? '' : esc_attr( $o[ $key ] ),
+				is_int( $f[1] ) ? 'number' : ( $hidden ? 'password' : 'text' ),
+				$hidden && '' !== (string) $o[ $key ] ? ' placeholder="Saved. Leave blank to keep it."' : ''
 			);
 		}
 		echo '</table>';
 	}
 	submit_button();
-	echo '</form></div>';
+	echo '</form>';
+	$btn = function ( string $action, string $label, string $extra = '' ) {
+		printf( '<form method="post" action="%s" style="display:inline-block;margin:0 12px 12px 0">', esc_url( admin_url( 'admin-post.php' ) ) );
+		wp_nonce_field( $action );
+		printf( '<input type="hidden" name="action" value="%s">%s', esc_attr( $action ), $extra ); // phpcs:ignore
+		submit_button( $label, 'secondary', 'submit', false );
+		echo '</form>';
+	};
+	echo '<h2>Check the connections</h2><p>Save first, then:</p>';
+	$btn( 'tsb_test_app', 'Test the app connection' );
+	$btn( 'tsb_test_mail', 'Send a test email', '<input type="email" name="to" required placeholder="Send it to…" class="regular-text" style="margin-right:6px" value="' . esc_attr( wp_get_current_user()->user_email ) . '">' );
+	echo '</div>';
 }
+
+/** Store a one-time notice and go back to the settings screen. */
+function tsb_settings_back( bool $ok, string $msg ): void {
+	set_transient( 'tsb_notice_' . get_current_user_id(), array( $ok, $msg ), 120 );
+	wp_safe_redirect( admin_url( 'options-general.php?page=tsb' ) );
+	exit;
+}
+
+add_action(
+	'admin_post_tsb_test_app',
+	function () {
+		check_admin_referer( 'tsb_test_app' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Not allowed.' );
+		}
+		$missing = tsb_app_not_ready();
+		if ( $missing ) {
+			tsb_settings_back( false, $missing );
+		}
+		$r = tsb_app_post( 'wp', array( 'event' => 'ping' ) );
+		if ( ! is_wp_error( $r ) || 'order is required' === $r->get_error_message() ) {
+			tsb_settings_back( true, 'Connected. The app accepted the shared secret, so orders will reach it.' );
+		}
+		$m = $r->get_error_message();
+		if ( 'Bad signature' === $m ) {
+			$m = 'The app rejected the shared secret: it is not exactly the same as TSB_SECRET on Vercel. Paste the same value in both places, then in Vercel go to Deployments → ⋯ → Redeploy (Vercel only picks up a changed variable after a redeploy).';
+		} elseif ( 'Expired' === $m ) {
+			$m = 'The app says the request is too old. This server’s clock is more than 5 minutes off; ask your host to fix the server time.';
+		}
+		tsb_settings_back( false, 'Not connected: ' . $m );
+	}
+);
+
+add_action(
+	'admin_post_tsb_test_mail',
+	function () {
+		check_admin_referer( 'tsb_test_mail' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Not allowed.' );
+		}
+		$to  = sanitize_email( wp_unslash( $_POST['to'] ?? '' ) );
+		$err = '';
+		$log = function ( $e ) use ( &$err ) {
+			$err = $e->get_error_message();
+		};
+		add_action( 'wp_mail_failed', $log );
+		$ok = $to && wp_mail( $to, 'TSB test email', "This is a test from Settings → TSB Card.\n\nIf you can read this, the site's email works." );
+		tsb_settings_back( (bool) $ok, $ok ? 'Sent to ' . $to . '. Check the inbox (and spam, the first time).' : 'Not sent: ' . ( $err ?: 'enter an address to send to.' ) );
+	}
+);
+
+/** Send all site email through the cPanel mailbox over SMTP when a server is set. */
+add_action(
+	'phpmailer_init',
+	function ( $mail ) {
+		$o = tsb_settings();
+		if ( empty( $o['smtp_host'] ) || empty( $o['smtp_user'] ) ) {
+			return;
+		}
+		$port = (int) $o['smtp_port'] ?: 465;
+		$mail->isSMTP();
+		$mail->Host       = $o['smtp_host'];
+		$mail->Port       = $port;
+		$mail->SMTPAuth   = true;
+		$mail->Username   = $o['smtp_user'];
+		$mail->Password   = (string) $o['smtp_pass'];
+		$mail->SMTPSecure = 465 === $port ? 'ssl' : 'tls';
+		$mail->Timeout    = 20;
+		// The mailbox must be the sender, or the server refuses or spam-folders the email.
+		$mail->setFrom( $o['smtp_user'], (string) ( $o['smtp_from_name'] ?: get_bloginfo( 'name' ) ), false );
+	}
+);

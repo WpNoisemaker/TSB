@@ -1,6 +1,6 @@
 <?php
 /**
- * The bridge to the TSB app (app.tsbcard.ng).
+ * The bridge to the TSB App (app.tsbcard.ng).
  *
  * - When an order is paid, the app makes the pack: card links and the welcome code come back
  *   and are kept on the order, with a CSV for the printer.
@@ -14,7 +14,7 @@
 defined( 'ABSPATH' ) || exit;
 
 function tsb_app_secret(): string {
-	return (string) ( tsb_settings()['app_secret'] ?? '' );
+	return trim( (string) ( tsb_settings()['app_secret'] ?? '' ) );
 }
 
 function tsb_app_url(): string {
@@ -153,7 +153,7 @@ add_action(
 			return;
 		}
 		$send = wp_nonce_url( admin_url( 'admin-post.php?action=tsb_app_sync&order=' . $order->get_id() ), 'tsb_cards_' . $order->get_id() );
-		echo '<h3>TSB app</h3><p>';
+		echo '<h3>TSB App</h3><p>';
 		if ( $order->get_meta( '_tsb_pack' ) ) {
 			printf( '<strong>Welcome code (goes in the pack):</strong> <code>%s</code><br>', esc_html( $order->get_meta( '_tsb_code' ) ) );
 			printf( '<strong>Cards:</strong> %d &nbsp; ', count( (array) $order->get_meta( '_tsb_cards' ) ) );

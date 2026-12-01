@@ -1,5 +1,6 @@
 // Calls from the WordPress site (TSB Core), signed with TSB_SECRET.
 //  paid   → create the pack and one record per card; returns the activation code and the card links for printing.
+//  ping   → connection test from Settings → TSB Card; the signature check above is the test.
 //  status → mirror the order status (proof sent, printing, shipped, delivered…) to the app.
 // Replays are safe: codes and links are derived from the order number, so the answer never changes.
 import type { VercelRequest } from '@vercel/node';
@@ -21,6 +22,7 @@ export default handle(async (req: VercelRequest) => {
     event: string; order: string; status?: string; tier?: 'pro' | 'premium'; size?: number; finish?: string; layout?: string;
     printed?: Record<string, string>; buyer?: Record<string, string>;
   };
+  if (p.event === 'ping') return { ok: true }; // "Test the app connection" in WordPress
   const order = String(p.order || '');
   if (!order) throw new HttpError(400, 'order is required');
 

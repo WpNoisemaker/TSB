@@ -14,7 +14,7 @@ if ( ! is_user_logged_in() || ! function_exists( 'tsb_user_orders' ) ) :
 			<p class="eyebrow">Sign in</p>
 			<h1 class="h1">Your account, from your card.</h1>
 			<p class="lede">See your orders and cards. Affiliates use the same sign-in to see referrals and payouts.</p>
-			<p class="small">Your page, contacts and email live in the <a href="<?php echo esc_url( tsb_link( 'app' ) ); ?>"><u>TSB app</u></a>.</p>
+			<p class="small">Your page, contacts and email live in the <a href="<?php echo esc_url( tsb_link( 'app' ) ); ?>"><u>TSB App</u></a>.</p>
 		</div>
 		<form class="acct__box" id="signin" novalidate>
 			<div data-step="1">
@@ -32,8 +32,8 @@ if ( ! is_user_logged_in() || ! function_exists( 'tsb_user_orders' ) ) :
 			</div>
 			<p class="form-error" role="alert" hidden></p>
 			<div class="acct__qr" data-qr hidden>
-				<img alt="Sign-in code for the TSB app" width="112" height="112">
-				<p class="small"><strong>Or sign in with the app.</strong> Open the TSB app, go to Me → Sign in on tsbcard.ng and scan this code.</p>
+				<img alt="Sign-in code for the TSB App" width="112" height="112">
+				<p class="small"><strong>Or sign in with the app.</strong> Open the TSB App, go to Me → Sign in on tsbcard.ng and scan this code.</p>
 			</div>
 			<p class="small acct__foot">One sign-in for everything. If you’re also an affiliate, switch between your customer and affiliate accounts after you sign in.</p>
 		</form>
@@ -182,7 +182,7 @@ else :
 							<div><dt>Delivery</dt><dd><?php echo esc_html( implode( ', ', array_filter( array( $latest->get_shipping_address_2(), $latest->get_shipping_city() ) ) ) ); ?></dd></div>
 						<?php endif; ?>
 					</dl>
-					<p class="small">Your page and printed details are edited in the <a href="<?php echo esc_url( tsb_link( 'app' ) ); ?>"><u>TSB app</u></a>. To change a delivery address, message us on WhatsApp.</p>
+					<p class="small">Your page and printed details are edited in the <a href="<?php echo esc_url( tsb_link( 'app' ) ); ?>"><u>TSB App</u></a>. To change a delivery address, message us on WhatsApp.</p>
 				</div>
 			</div>
 
@@ -210,7 +210,7 @@ else :
 						<p class="small">Or share the code <b><?php echo esc_html( strtoupper( $s['code'] ) ); ?></b>. You earn <?php echo esc_html( (string) round( tsb_affiliate_rate() * 100 ) ); ?>% of every order it brings in.</p>
 						<div class="hero__cta">
 							<button class="btn btn--dark" type="button" onclick="navigator.clipboard.writeText(<?php echo esc_attr( wp_json_encode( $link ) ); ?>);this.textContent='Copied'">Copy link</button>
-							<a class="btn btn--line" target="_blank" rel="noopener" href="<?php echo esc_url( 'https://wa.me/?text=' . rawurlencode( 'Get a TSB card, the card people keep: ' . $link ) ); ?>">Share on WhatsApp</a>
+							<a class="btn btn--line" target="_blank" rel="noopener" href="<?php echo esc_url( 'https://wa.me/?text=' . rawurlencode( 'Get a TSB Card, the card people keep: ' . $link ) ); ?>">Share on WhatsApp</a>
 						</div>
 					</div>
 					<div class="acct__box acct__box--wide">

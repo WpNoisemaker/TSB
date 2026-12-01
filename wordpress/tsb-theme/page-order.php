@@ -27,7 +27,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 
 		<fieldset data-step="1">
 			<legend class="h1">Choose your cards</legend>
-			<p class="lede">Both come with the TSB app, your own page, email and a case. You pay once.</p>
+			<p class="lede">Both come with the TSB App, your own page, email and a case. You pay once.</p>
 			<div class="pick">
 				<?php foreach ( array( 'pro', 'premium' ) as $t ) : ?>
 					<label class="pick__opt">
@@ -129,7 +129,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 			<div class="only-premium"><dt>Design and WhatsApp proof</dt><dd>Included</dd></div>
 			<div><dt data-sum-case>Case</dt><dd>Included</dd></div>
 			<div><dt>Email @<?php echo esc_html( $d ); ?></dt><dd>Included</dd></div>
-			<div><dt>TSB app and your page</dt><dd>Included</dd></div>
+			<div><dt>TSB App and your page</dt><dd>Included</dd></div>
 			<div><dt>Delivery in Nigeria</dt><dd>Included</dd></div>
 			<div class="summary__total"><dt>Total, paid once</dt><dd data-sum-total>—</dd></div>
 		</dl>

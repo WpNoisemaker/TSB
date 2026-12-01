@@ -232,7 +232,7 @@ add_action(
 		if ( ! $m( 'tier' ) ) {
 			return;
 		}
-		echo '<h3>TSB card</h3><p>';
+		echo '<h3>TSB Card</h3><p>';
 		foreach ( array( 'tier', 'finish', 'layout', 'case', 'print_name', 'print_title', 'print_org', 'print_city', 'email_handle', 'approver', 'brand_colours', 'brand_fonts', 'brand_notes', 'referral' ) as $k ) {
 			if ( $m( $k ) ) {
 				printf( '<strong>%s:</strong> %s<br>', esc_html( ucfirst( str_replace( '_', ' ', $k ) ) ), esc_html( $m( $k ) ) );

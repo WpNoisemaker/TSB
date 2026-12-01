@@ -41,7 +41,7 @@ $rows = array(
 	<p class="note">Upgrade from Pro to Premium in the app any time for <?php echo esc_html( tsb_price( 'upgrade' ) ); ?> (<?php echo esc_html( tsb_price( 'premium' ) ); ?> less <?php echo esc_html( tsb_price( 'credit' ) ); ?> Pro credit). No subscription, ever.</p>
 </section>
 <section class="sec wrap">
-	<?php tsb_section_head( 'TSB vs a regular card', 'A paper card says hello. A TSB card keeps the conversation going.' ); ?>
+	<?php tsb_section_head( 'TSB vs a regular card', 'A paper card says hello. A TSB Card keeps the conversation going.' ); ?>
 	<?php get_template_part( 'parts/versus' ); ?>
 </section>
 <?php
