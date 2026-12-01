@@ -1,4 +1,5 @@
 // E1–E5, F1–F3: the card twin, your page, insights, order more, upgrade, orders and cases.
+import { useCoinRules } from '../lib/economy';
 import { useEffect, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { catalog, db, server, sb, DEMO, WHATSAPP } from '../lib/data';
@@ -252,6 +253,7 @@ function OrderMore() {
 /** F1: Pro → Premium. The Pro credit comes off the price. */
 function Upgrade() {
   const { me } = useApp();
+  const coins = useCoinRules('premium');
   const cat = usePrices();
   const { busy, err, run } = useAction();
   if (cat === undefined) return <><Bar title="Upgrade" /><Skeleton /></>;
@@ -264,7 +266,8 @@ function Upgrade() {
     'Save and bookmark Community posts',
     'Business news with no ads',
     'Your own mailbox and domain for email in the app',
-    '1,000 coins when your Premium cards are switched on',
+    `${coins.welcome.toLocaleString('en-NG')} coins when your Premium cards are switched on, then ${coins.monthly} every month`,
+    `Stories for ${coins.episode} coins an episode instead of ${coins.all.episode_price_pro}`,
   ];
   return (
     <div className="screen">

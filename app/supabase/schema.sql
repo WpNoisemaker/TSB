@@ -139,6 +139,40 @@ create table if not exists notifications (
   created_at timestamptz not null default now()
 );
 
+-- Coin economy: every amount the app earns, charges or sells lives in this one table.
+-- Tune it in the Supabase table editor; changes apply at once, no deploy. Re-running this file keeps your edits.
+-- (src/lib/economy.ts holds the same starting values for demo mode and as a fallback while the table loads.)
+create table if not exists coin_rules (
+  key text primary key,
+  value int not null check (value >= 0),
+  note text not null default ''
+);
+insert into coin_rules (key, value, note) values
+  ('welcome_pro', 20, 'Coins when a Pro pack is switched on'),
+  ('welcome_premium', 500, 'Coins when a Premium pack is switched on'),
+  ('monthly_pro', 0, 'Allowance each Lagos month, Pro (paid with the first daily claim of the month)'),
+  ('monthly_premium', 200, 'Allowance each Lagos month, Premium (paid with the first daily claim of the month)'),
+  ('daily_pro', 1, 'Daily claim, Pro'),
+  ('daily_premium', 5, 'Daily claim, Premium'),
+  ('post_reward_pro', 1, 'Coins for a Community post, Pro'),
+  ('post_reward_premium', 2, 'Coins for a Community post, Premium'),
+  ('post_reward_cap', 2, 'Rewarded posts a day'),
+  ('episode_price_pro', 40, 'Coins to unlock one story episode, Pro'),
+  ('episode_price_premium', 25, 'Coins to unlock one story episode, Premium'),
+  ('free_episodes', 2, 'Free episodes at the start of every story'),
+  ('bundle_1_coins', 200, 'Bundle 1 coins'), ('bundle_1_naira', 1000, 'Bundle 1 price, naira'),
+  ('bundle_2_coins', 1050, 'Bundle 2 coins (marked Popular)'), ('bundle_2_naira', 5000, 'Bundle 2 price, naira'),
+  ('bundle_3_coins', 2200, 'Bundle 3 coins'), ('bundle_3_naira', 10000, 'Bundle 3 price, naira'),
+  ('bundle_4_coins', 4500, 'Bundle 4 coins'), ('bundle_4_naira', 20000, 'Bundle 4 price, naira')
+on conflict (key) do nothing;
+create or replace function coin_rule(k text) returns int language sql stable security definer set search_path = public as $$
+  select value from coin_rules where key = k
+$$;
+alter table coin_rules enable row level security;
+drop policy if exists everyone_reads on coin_rules;
+create policy everyone_reads on coin_rules for select to authenticated, anon using (true);
+grant select on coin_rules to authenticated, anon;
+
 -- Coins: append-only ledger. Balance = sum(amount).
 create table if not exists coins (
   id bigint generated always as identity primary key,
@@ -300,27 +334,36 @@ end $$;
 drop trigger if exists saved_premium_only on saved_posts;
 create trigger saved_premium_only before insert on saved_posts for each row execute function saved_premium_only();
 
--- Up to three rewarded posts a day: +5 coins each.
+-- Rewarded posts a day and coins for each come from coin_rules.
 create or replace function reward_post() returns trigger language plpgsql security definer set search_path = public as $$
+declare amt int;
 begin
-  if (select count(*) from coins where owner = new.author and reason = 'Community post' and created_at >= date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos') < 3 then
-    insert into coins (owner, amount, reason) values (new.author, 5, 'Community post');
+  amt := coin_rule(case when (select tier from profiles where id = new.author) = 'premium' then 'post_reward_premium' else 'post_reward_pro' end);
+  if (select count(*) from coins where owner = new.author and reason = 'Community post' and created_at >= date_trunc('day', now() at time zone 'Africa/Lagos') at time zone 'Africa/Lagos') < coin_rule('post_reward_cap')
+     and amt > 0 then
+    insert into coins (owner, amount, reason) values (new.author, amt, 'Community post');
   end if;
   return new;
 end $$;
 drop trigger if exists reward_post on posts;
 create trigger reward_post after insert on posts for each row execute function reward_post();
 
--- Daily coins: +10 Pro, +20 Premium, once per Lagos day.
+-- Daily coins, once per Lagos day, plus the monthly allowance with the first claim of each Lagos month. Amounts from coin_rules.
 create or replace function claim_daily() returns int language plpgsql security definer set search_path = public as $$
-declare me profiles; today date := (now() at time zone 'Africa/Lagos')::date; amt int;
+declare me profiles; today date := (now() at time zone 'Africa/Lagos')::date; amt int; monthly int; month_reason text;
 begin
   select * into me from profiles where id = auth.uid() for update;
   if me.id is null then raise exception 'Not signed in'; end if;
   if me.last_claim = today then return 0; end if;
-  amt := case when me.tier = 'premium' then 20 else 10 end;
+  amt := coin_rule(case when me.tier = 'premium' then 'daily_premium' else 'daily_pro' end);
   update profiles set last_claim = today, streak = case when me.last_claim = today - 1 then me.streak + 1 else 1 end where id = me.id;
   insert into coins (owner, amount, reason) values (me.id, amt, 'Daily streak');
+  monthly := coin_rule(case when me.tier = 'premium' then 'monthly_premium' else 'monthly_pro' end);
+  month_reason := (case when me.tier = 'premium' then 'Premium' else 'Pro' end) || ' allowance, ' || to_char(today, 'FMMonth YYYY');
+  if monthly > 0 and not exists (select 1 from coins where owner = me.id and reason = month_reason) then
+    insert into coins (owner, amount, reason) values (me.id, monthly, month_reason);
+    amt := amt + monthly;
+  end if;
   return amt;
 end $$;
 grant execute on function claim_daily() to authenticated;
@@ -533,18 +576,19 @@ create policy members_read on episodes for select to authenticated using (true);
 revoke select on episodes from authenticated;
 grant select (id, story_id, n, title) on episodes to authenticated;
 
--- Episodes 1 and 2 are free; the rest cost 20 coins each, unlocked for good.
+-- The first free_episodes are free; the rest cost episode_price coins each, unlocked for good.
 create or replace function read_episode(ep bigint) returns text language plpgsql security definer set search_path = public as $$
-declare e episodes; bal int;
+declare e episodes; bal int; price int;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
   select * into e from episodes where id = ep;
   if e.id is null then raise exception 'Episode not found'; end if;
-  if e.n > 2 and not exists (select 1 from unlocks where owner = auth.uid() and episode_id = ep) then
+  price := coin_rule(case when (select tier from profiles where id = auth.uid()) = 'premium' then 'episode_price_premium' else 'episode_price_pro' end);
+  if e.n > coin_rule('free_episodes') and not exists (select 1 from unlocks where owner = auth.uid() and episode_id = ep) then
     perform 1 from profiles where id = auth.uid() for update;
     select coalesce(sum(amount), 0) into bal from coins where owner = auth.uid();
-    if bal < 20 then raise exception 'You need 20 coins to unlock this episode'; end if;
-    insert into coins (owner, amount, reason) values (auth.uid(), -20, 'Story episode');
+    if bal < price then raise exception 'You need % coins to unlock this episode', price; end if;
+    insert into coins (owner, amount, reason) values (auth.uid(), -price, 'Story episode');
     insert into unlocks (owner, episode_id) values (auth.uid(), ep);
   end if;
   return e.body;

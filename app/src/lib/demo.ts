@@ -1,5 +1,6 @@
 // Demo data: Bello Habeeb Adeshina's account, used when Supabase isn't configured yet
 // (local preview, or a Vercel preview before the keys are set). Nothing here is sent anywhere.
+import { COIN_DEFAULTS as R } from './economy';
 import type { Bill, Catalog, Coin, Contact, Content, Booking, Envelope, Goal, Message, Mood, Note, PageContent, PageEvent, Pack, Post, Profile, Reply, Rsvp, Story, Task, Therapist, TherapySession, TsbEvent } from './types';
 
 export const DEMO_ID = '00000000-0000-4000-8000-000000000001';
@@ -138,9 +139,9 @@ const notifications: Note[] = [
 ];
 
 const coins: Coin[] = [
-  { id: 1, amount: tier === 'premium' ? 1000 : 100, reason: `Welcome to TSB ${tier === 'premium' ? 'Premium' : 'Pro'}`, created_at: ago(24 * 30) },
-  ...Array.from({ length: 6 }, (_, i) => ({ id: 2 + i, amount: tier === 'premium' ? 20 : 10, reason: 'Daily streak', created_at: ago(24 * (i + 1)) })),
-  { id: 9, amount: 5, reason: 'Community post', created_at: ago(30) },
+  { id: 1, amount: tier === 'premium' ? R.welcome_premium : R.welcome_pro, reason: `Welcome to TSB ${tier === 'premium' ? 'Premium' : 'Pro'}`, created_at: ago(24 * 30) },
+  ...Array.from({ length: 6 }, (_, i) => ({ id: 2 + i, amount: tier === 'premium' ? R.daily_premium : R.daily_pro, reason: 'Daily streak', created_at: ago(24 * (i + 1)) })),
+  { id: 9, amount: tier === 'premium' ? R.post_reward_premium : R.post_reward_pro, reason: 'Community post', created_at: ago(30) },
 ];
 
 const posts: Post[] = [

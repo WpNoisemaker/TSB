@@ -1,10 +1,11 @@
 // J1–J3, D3–D4, K4: you, coins and status, email, booking page, notifications, website sign-in, sign out.
+import { useCoinRules } from '../lib/economy';
 import { useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { auth, db, server, DEMO, WP_URL } from '../lib/data';
 import type { Bundle, Coin, Note, Profile } from '../lib/types';
 import { ago, dayMonth, initials, lagosToday, naira } from '../lib/format';
-import { Bar, CountUp, Empty, ErrorNote, Field, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
+import { Bar, CoinStack, CountUp, GoldCoin, Empty, ErrorNote, Field, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
 import { Scanner } from '../ui/Scanner';
 
 export default function Me() {
@@ -34,6 +35,7 @@ function Hub() {
   const level = [...LADDER].reverse().find(([, n]) => earned >= n)!;
   const nextLevel = LADDER[LADDER.indexOf(level) + 1];
   const claimed = me.last_claim === lagosToday();
+  const rules = useCoinRules(me.tier);
   const claim = () => run(async () => {
     const amt = await db.rpc<number>('claim_daily');
     await Promise.all([reload(), refreshMe()]);
@@ -50,11 +52,11 @@ function Hub() {
 
       <div className="tile" style={{ marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div><p className="k">Coins</p><p className="big" style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 10 }}><span className="coin" style={{ width: 22, height: 22 }} /><CountUp to={balance} /></p></div>
+          <div><p className="k">Coins</p><p className="big" style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 10 }}><GoldCoin s={34} className="coin--lg" /><CountUp to={balance} /></p></div>
           <span style={{ display: 'flex', gap: 14 }}><Link to="/me/buy" className="small u">Buy</Link><Link to="/me/coins" className="small u">History</Link></span>
         </div>
         <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={claimed || busy} onClick={claim}>
-          {claimed ? `Claimed today · ${me.streak}-day streak` : `Claim today’s ${me.tier === 'premium' ? 20 : 10} coins`}
+          {claimed ? `Claimed today · ${me.streak}-day streak` : `Claim today’s ${rules.daily} ${rules.daily === 1 ? 'coin' : 'coins'}`}
         </button>
         <div style={{ marginTop: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><b>{level[0]}</b><span style={{ color: 'var(--sub)' }}>{nextLevel ? `${nextLevel[1] - earned} to ${nextLevel[0]}` : 'Top of the ladder'}</span></div>
@@ -85,6 +87,7 @@ function Hub() {
 
 function Coins() {
   const { me } = useApp();
+  const r = useCoinRules(me.tier);
   const { data, error, reload } = useLoad(() => db.list<Coin>('coins', { order: ['created_at', false], limit: 200 }));
   return (
     <div className="screen">
@@ -92,14 +95,14 @@ function Coins() {
       <section>
         <div className="sec__h"><span className="k">Ways to earn</span></div>
         <ul className="list">
-          {[['Welcome bonus', me.tier === 'premium' ? '+1,000' : '+100'], ['Daily streak', me.tier === 'premium' ? '+20 a day' : '+10 a day'], ['Community post', '+5 · up to 3 a day']].map(([a, b]) => <li key={a}><span className="list__main">{a}</span><b>{b}</b></li>)}
+          {[['Welcome bonus', `+${r.welcome.toLocaleString('en-NG')}`], ...(r.monthly ? [[`${me.tier === 'premium' ? 'Premium' : 'Pro'} allowance`, `+${r.monthly} a month`]] : []), ['Daily streak', `+${r.daily} a day`], ['Community post', `+${r.post} · up to ${r.postCap} a day`]].map(([a, b]) => <li key={a}><span className="list__main">{a}</span><b className="amt"><GoldCoin s={16} />{b}</b></li>)}
         </ul>
-        <p className="tiny">Coins unlock stories and partner perks as they arrive. They never expire.</p>
+        <p className="tiny">Coins unlock stories ({r.episode} coins an episode) and partner perks as they arrive. They never expire.{me.tier !== 'premium' && ' Premium members get a monthly allowance and pay less per episode.'}</p>
       </section>
       <section className="sec">
         <div className="sec__h"><span className="k">History</span></div>
         {!data ? (error ? <ErrorNote error={error} retry={reload} /> : <Skeleton rows={3} />) : (
-          <ul className="list">{data.map((c) => <li key={c.id}><span className="list__main"><span className="list__t" style={{ fontWeight: 500 }}>{c.reason}</span><span className="list__s">{dayMonth(c.created_at)}</span></span><b>{c.amount > 0 ? '+' : ''}{c.amount}</b></li>)}</ul>
+          <ul className="list">{data.map((c) => <li key={c.id}><span className="list__main"><span className="list__t" style={{ fontWeight: 500 }}>{c.reason}</span><span className="list__s">{dayMonth(c.created_at)}</span></span><b className="amt"><GoldCoin s={16} />{c.amount > 0 ? '+' : ''}{c.amount.toLocaleString('en-NG')}</b></li>)}</ul>
         )}
       </section>
     </div>
@@ -265,9 +268,9 @@ function BuyCoins() {
       {!data ? <Skeleton rows={4} /> : (
         <>
           <div className="stack" style={{ ['--s' as string]: '8px' }} role="radiogroup" aria-label="Bundles">
-            {data.bundles.map((x) => (
+            {data.bundles.map((x, i) => (
               <button key={x.id} role="radio" aria-checked={x.id === pick} className="tile" onClick={() => setPick(x.id)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', borderColor: x.id === pick ? 'var(--gold)' : undefined, color: 'inherit' }}>
-                <span className="coin" style={{ width: 20, height: 20 }} />
+                <CoinStack n={i + 1} s={30} />
                 <span className="list__main"><span className="list__t">{x.coins.toLocaleString('en-NG')} coins</span>{x.popular && <span className="k k--gold">Popular</span>}</span>
                 <b>{naira(x.naira)}</b>
               </button>
@@ -329,7 +332,7 @@ function Notifications() {
         <div className="list">
           {data.map((x) => (
             <button key={x.id} onClick={() => x.link && nav(x.link)} style={{ alignItems: 'flex-start' }}>
-              <span className="av av--sm"><Icon n={icon[x.kind] || 'bell'} s={16} /></span>
+              <span className="av av--sm">{x.kind === 'coins' ? <GoldCoin s={20} /> : <Icon n={icon[x.kind] || 'bell'} s={16} />}</span>
               <span className="list__main"><span style={{ display: 'block', fontWeight: x.read_at ? 400 : 600, fontSize: 15 }}>{x.kind === 'private' ? 'You have a reminder.' : x.text}</span><span className="tiny">{ago(x.created_at)}</span></span>
             </button>
           ))}

@@ -41,8 +41,13 @@ img, svg { max-width: 100%; display: block; }
 .top__r { display: flex; gap: 8px; align-items: center; }
 .coins { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; background: var(--ink); color: #fff; font-weight: 600; font-size: 14px; }
 .dark .coins { background: rgba(255,255,255,.1); }
-.coin { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--gold); position: relative; flex: none; }
-.coin::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--gold); }
+.coin { display: inline-block; flex: none; vertical-align: -0.2em; max-width: none; user-select: none; }
+.coin--lg { filter: drop-shadow(0 6px 8px rgba(0,0,0,.28)); }
+.coinstack { position: relative; display: inline-block; flex: none; }
+.coinstack > span { position: absolute; display: block; }
+.coinstack > span .coin { display: block; }
+.amt { display: inline-flex; align-items: center; gap: 6px; }
+.stat b.amt { display: flex; gap: 8px; }
 .iconbtn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--rule); background: var(--tile); cursor: pointer; }
 .iconbtn .dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 
