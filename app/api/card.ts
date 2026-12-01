@@ -1,4 +1,4 @@
-// tsbcard.ng/c/<token> and app.tsbcard.ng/c/<token> → here (see vercel.json).
+// /c/<token> on the app's address (APP_URL, e.g. tsbcard.vercel.app) → here (see vercel.json). The website also redirects its /c/ paths here.
 // GET renders the page and counts the visit. POST handles the forms. Nothing identifies the visitor.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, env, handle, HttpError, tokenHash, district, throttle, clean, isEmail, phoneE164, notify } from '../server/lib.js';

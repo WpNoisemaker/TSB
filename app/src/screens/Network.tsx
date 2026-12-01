@@ -406,7 +406,7 @@ function Meetings() {
 }
 
 // ---------- C5 Events: invites, RSVPs, guest list ----------
-const inviteUrl = (e: TsbEvent) => `${DEMO ? 'https://app.tsbcard.ng' : location.origin}/e/${e.token}`;
+const inviteUrl = (e: TsbEvent) => `${location.origin}/e/${e.token}`;
 const whenLong = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 function Events() {

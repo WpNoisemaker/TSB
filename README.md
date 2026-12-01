@@ -1,6 +1,6 @@
 # TSB Card
 
-The website (WordPress, tsbcard.ng) and the app (PWA on Vercel + Supabase, app.tsbcard.ng). Setup for the app is in [app/README.md](app/README.md).
+The website (WordPress, tsbcard.ng) and the app (PWA on Vercel + Supabase, tsbcard.vercel.app). Setup for the app is in [app/README.md](app/README.md).
 
 ```
 app/                  The app: PWA, card pages, back end
@@ -29,5 +29,5 @@ Activating **TSB Core** creates the pages (Home, Cards, Email, The app, Order, S
 - **Admin**: each order shows the card details, brand files and a "Send proof on WhatsApp" button. Extra statuses: Proof sent → Changes requested → Approved → Printing → Shipped → Delivered.
 - **Email offer**: Pro gets `name@tsbcard.ng` (used in the app, incoming mail forwarded to Gmail/Yahoo, webmail-backed). Premium connects an existing mailbox from any provider and uses `you@theirdomain`. The site only collects the preferred handle; mailbox provisioning belongs to the app/back end.
 - **Referrals**: `?ref=HANDLE` sets a 30-day cookie, saved on the order.
-- Card pages (`/c/…`) and shared stories (`/n/…`) are served by the app; WordPress redirects those paths to app.tsbcard.ng.
+- Card pages (`/c/…`) and shared stories (`/n/…`) are served by the app; WordPress redirects those paths to the app (Settings → TSB Card → Web app).
 - **App bridge** (`tsb-core/inc/app.php`): paid orders go to the app, which returns the card links and welcome code (kept on the order, with a print CSV). Status changes follow. The app asks for reorder and upgrade orders here, and the account page has *Sign in with the app* (scan a QR code from the app).

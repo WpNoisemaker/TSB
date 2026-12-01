@@ -15,7 +15,7 @@ export const demoCatalog: Catalog = {
     premium: { price: 450000, pack_size: 25, reorder_price: 280000, delivery_days: [10, 14] },
   },
   upgrade: { credit: 50000, price: 400000 },
-  links: { whatsapp: 'https://wa.me/2349039498519', app: 'https://app.tsbcard.ng' },
+  links: { whatsapp: 'https://wa.me/2349039498519', app: 'https://tsbcard.vercel.app' },
 };
 
 const profile: Profile = {

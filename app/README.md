@@ -1,6 +1,6 @@
 # TSB App
 
-The app at **app.tsbcard.ng**: a PWA (Vite + React) on Vercel, with Supabase for sign-in and data. The card pages (`/c/…`) and shared stories (`/n/…`) are served by the same Vercel project.
+The app at **tsbcard.vercel.app** (later your own domain, such as app.tsbcard.ng): a PWA (Vite + React) on Vercel, with Supabase for sign-in and data. The card pages (`/c/…`) and shared stories (`/n/…`) are served by the same Vercel project.
 
 Without Supabase keys it runs in **demo mode** with Bello's account (`?tier=premium` shows Premium), so you can click through everything before anything is set up.
 
@@ -15,11 +15,11 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 
 1. **Supabase**: create a project, open the SQL editor and run `supabase/schema.sql` (safe to run again).
    - Authentication → Email templates → *Magic link*: put `{{ .Token }}` in the body so returning users get a 6-digit code.
-   - Authentication → URL configuration: Site URL `https://app.tsbcard.ng`.
+   - Authentication → URL configuration: Site URL `https://tsbcard.vercel.app`.
 2. **Vercel**: import the repo with **Root directory `app`**. Add the variables below, deploy, then add the domain `app.tsbcard.ng` (a CNAME to `cname.vercel-dns.com` at your DNS host).
-3. **WordPress**: Settings → TSB Card → *App connection*: paste the same `TSB_SECRET`. The web app URL is already `https://app.tsbcard.ng`.
+3. **WordPress**: Settings → TSB Card → *App connection*: paste the same `TSB_SECRET`. The web app URL is already `https://tsbcard.vercel.app`.
 4. **Email (Resend)**: verify `tsbcard.ng`, then add an inbound route for `*@tsbcard.ng` to
-   `https://app.tsbcard.ng/api/mail?a=inbound&key=INBOUND_SECRET`.
+   `https://tsbcard.vercel.app/api/mail?a=inbound&key=INBOUND_SECRET`.
 
 | Variable | Where it comes from |
 | --- | --- |
@@ -27,7 +27,7 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 | `SUPABASE_SERVICE_ROLE_KEY` | Same page, *service_role* (server only, never in the browser) |
 | `TSB_SECRET` | Any long random string; the same value goes in WordPress |
 | `WP_URL`, `VITE_WP_URL` | `https://tsbcard.ng` |
-| `APP_URL` | `https://app.tsbcard.ng` |
+| `APP_URL` | `https://tsbcard.vercel.app` |
 | `MAIL_DOMAIN`, `MAIL_FROM` | `tsbcard.ng`, `TSB Card <hello@tsbcard.ng>` |
 | `RESEND_API_KEY`, `INBOUND_SECRET` | Resend API key; any random string |
 | `VITE_WHATSAPP` | `+2349039498519` |
