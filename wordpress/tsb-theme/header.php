@@ -13,30 +13,48 @@
 <header class="nav">
 	<div class="nav__in">
 		<a class="nav__logo" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php echo tsb_logo(); // phpcs:ignore ?></a>
-		<nav class="nav__links" id="nav-links" aria-label="Main">
+		<nav class="nav__links" aria-label="Main">
 			<?php
-			foreach ( array(
-				'Home'         => array( home_url( '/' ), is_front_page() ),
-				'Cards'        => array( tsb_url( 'cards' ), is_page( 'cards' ) ),
-				'How it works' => array( home_url( '/#how' ), false ),
-				'The app'      => array( tsb_url( 'app' ), is_page( 'app' ) ),
-				'Email'        => array( tsb_url( 'email' ), is_page( 'email' ) ),
-				'Cases'        => array( home_url( '/#cases' ), false ),
-				'Blog'         => array( tsb_url( 'blog' ), is_home() || is_singular( 'post' ) || is_category() ),
-			) as $label => $l ) {
-				printf( '<a href="%s"%s>%s</a>', esc_url( $l[0] ), $l[1] ? ' aria-current="page"' : '', esc_html( $label ) );
+			foreach ( tsb_menu_main() as $m ) {
+				printf( '<a href="%s"%s>%s</a>', esc_url( $m['url'] ), $m['on'] ? ' aria-current="page"' : '', esc_html( $m['label'] ) );
 			}
 			?>
-			<span class="nav__mobile-extra">
-				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
-				<a href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener">WhatsApp us</a>
-			</span>
 		</nav>
 		<div class="nav__right">
 			<a class="nav__util" href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo tsb_icon( 'user', 17 ); // phpcs:ignore ?><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
 			<a class="nav__util" href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener"><?php echo tsb_icon( 'whatsapp', 17 ); // phpcs:ignore ?>WhatsApp</a>
-			<a class="btn btn--dark btn--sm" href="<?php echo esc_url( tsb_url( 'order' ) ); ?>">Order your cards</a>
-			<button class="nav__toggle" aria-controls="nav-links" aria-expanded="false" aria-label="Menu"><?php echo tsb_icon( 'menu', 22 ); // phpcs:ignore ?></button>
+			<a class="btn btn--dark nav__order" href="<?php echo esc_url( tsb_url( 'order' ) ); ?>">Order<span>your cards</span></a>
+			<button class="nav__toggle" aria-controls="mnav" aria-expanded="false" aria-label="Menu"><?php echo tsb_icon( 'menu', 22 ) . tsb_icon( 'x', 22 ); // phpcs:ignore ?></button>
+		</div>
+	</div>
+	<div class="mnav" id="mnav">
+		<nav class="mnav__main" aria-label="Menu">
+			<?php foreach ( tsb_menu_main() as $m ) : ?>
+				<?php if ( ! empty( $m['sub'] ) ) : ?>
+					<button class="mnav__item" type="button" aria-expanded="false" aria-controls="mnav-cards"><?php echo esc_html( $m['label'] ); ?><i class="mnav__dot<?php echo $m['on'] ? ' is-on' : ''; ?>"></i><?php echo tsb_icon( 'chevron-down', 18 ); // phpcs:ignore ?></button>
+					<div class="mnav__sub" id="mnav-cards" hidden>
+						<?php foreach ( $m['sub'] as $su ) : ?>
+							<a href="<?php echo esc_url( $su[1] ); ?>"><?php echo esc_html( $su[0] ); ?><small><?php echo esc_html( $su[2] ); ?></small></a>
+						<?php endforeach; ?>
+					</div>
+				<?php else : ?>
+					<a class="mnav__item" href="<?php echo esc_url( $m['url'] ); ?>"<?php echo $m['on'] ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $m['label'] ); ?><i class="mnav__dot<?php echo $m['on'] ? ' is-on' : ''; ?>"></i></a>
+				<?php endif; ?>
+			<?php endforeach; ?>
+		</nav>
+		<div class="mnav__more">
+			<?php
+			foreach ( tsb_menu_more() as $m ) {
+				printf( '<a href="%s"%s>%s</a>', esc_url( $m['url'] ), $m['on'] ? ' aria-current="page"' : '', esc_html( $m['label'] ) );
+			}
+			?>
+		</div>
+		<div class="mnav__foot">
+			<a class="btn btn--dark btn--block" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>">Choose Pro or Premium</a>
+			<div>
+				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo tsb_icon( 'user', 17 ); // phpcs:ignore ?><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
+				<a href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener"><?php echo tsb_icon( 'whatsapp', 17 ); // phpcs:ignore ?>WhatsApp us</a>
+			</div>
 		</div>
 	</div>
 </header>

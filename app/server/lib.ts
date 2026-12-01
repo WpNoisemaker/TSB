@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 export const env = {
   supabaseUrl: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '',
   serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-  secret: process.env.TSB_SECRET || '',            // shared with WordPress (TSB Core settings)
+  secret: (process.env.TSB_SECRET || '').trim(),    // shared with WordPress (TSB Core settings); stray spaces or a pasted newline are ignored
   wpUrl: (process.env.WP_URL || 'https://tsbcard.ng').replace(/\/$/, ''),
   appUrl: (process.env.APP_URL || 'https://app.tsbcard.ng').replace(/\/$/, ''),
   mailDomain: process.env.MAIL_DOMAIN || 'tsbcard.ng',

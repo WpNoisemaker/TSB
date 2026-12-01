@@ -14,7 +14,7 @@
 defined( 'ABSPATH' ) || exit;
 
 function tsb_app_secret(): string {
-	return (string) ( tsb_settings()['app_secret'] ?? '' );
+	return trim( (string) ( tsb_settings()['app_secret'] ?? '' ) );
 }
 
 function tsb_app_url(): string {
@@ -63,6 +63,39 @@ function tsb_app_signed( WP_REST_Request $req ) {
 	return $ok ? true : new WP_Error( 'tsb_auth', 'Bad signature', array( 'status' => 401 ) );
 }
 
+/**
+ * The order's tier. Orders from the site's order form carry it; an order made by hand in
+ * wp-admin gets it from its TSB product (SKU tsb-pro or tsb-premium), and it is kept from then on.
+ */
+function tsb_order_tier( WC_Order $order ): string {
+	$tier = (string) $order->get_meta( '_tsb_tier' );
+	if ( $tier ) {
+		return $tier;
+	}
+	foreach ( $order->get_items() as $item ) {
+		$product = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : null;
+		$sku     = $product ? (string) $product->get_sku() : '';
+		if ( in_array( $sku, array( 'tsb-pro', 'tsb-premium' ), true ) ) {
+			$tier = substr( $sku, 4 );
+			$order->update_meta_data( '_tsb_tier', $tier );
+			$order->save_meta_data();
+			return $tier;
+		}
+	}
+	return '';
+}
+
+/** What is missing before the site can talk to the app, or '' when it is ready. */
+function tsb_app_not_ready(): string {
+	if ( ! tsb_app_secret() ) {
+		return 'The shared secret is not set. Paste the same value as TSB_SECRET on Vercel into Settings → TSB Card → App connection.';
+	}
+	if ( ! wp_http_validate_url( tsb_app_url() ) ) {
+		return 'The web app address is not set. Put the app’s address (for example https://tsb-app-six.vercel.app) in Settings → TSB Card → Links.';
+	}
+	return '';
+}
+
 /** Send a paid order to the app once; keep the pack, code and card links on the order. */
 function tsb_app_send_paid( WC_Order $order ) {
 	if ( $order->get_meta( '_tsb_pack' ) ) {
@@ -98,7 +131,7 @@ function tsb_app_send_paid( WC_Order $order ) {
 add_action(
 	'woocommerce_order_status_changed',
 	function ( $id, $from, $to, $order ) {
-		if ( ! $order instanceof WC_Order || ! $order->get_meta( '_tsb_tier' ) ) {
+		if ( ! $order instanceof WC_Order || ! tsb_order_tier( $order ) ) {
 			return;
 		}
 		if ( in_array( $to, TSB_PAID_STATUSES, true ) && true !== tsb_app_send_paid( $order ) ) {
@@ -112,22 +145,25 @@ add_action(
 	4
 );
 
-/** On the order screen: the welcome code, the print file, and a retry button. */
+/** On the order screen: the welcome code, the print file, and a send button. */
 add_action(
 	'woocommerce_admin_order_data_after_shipping_address',
 	function ( $order ) {
-		if ( ! $order->get_meta( '_tsb_tier' ) ) {
+		if ( ! $order instanceof WC_Order || ! tsb_order_tier( $order ) ) {
 			return;
 		}
+		$send = wp_nonce_url( admin_url( 'admin-post.php?action=tsb_app_sync&order=' . $order->get_id() ), 'tsb_cards_' . $order->get_id() );
 		echo '<h3>TSB App</h3><p>';
 		if ( $order->get_meta( '_tsb_pack' ) ) {
 			printf( '<strong>Welcome code (goes in the pack):</strong> <code>%s</code><br>', esc_html( $order->get_meta( '_tsb_code' ) ) );
 			printf( '<strong>Cards:</strong> %d &nbsp; ', count( (array) $order->get_meta( '_tsb_cards' ) ) );
 			printf( '<a class="button" href="%s">Download print file (CSV)</a>', esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=tsb_cards_csv&order=' . $order->get_id() ), 'tsb_cards_' . $order->get_id() ) ) );
+		} elseif ( $problem = tsb_app_not_ready() ) {
+			printf( '<strong style="color:#b32d2e">Can’t reach the app yet.</strong> %s <a href="%s">Open settings</a>', esc_html( $problem ), esc_url( admin_url( 'options-general.php?page=tsb' ) ) );
 		} elseif ( $order->is_paid() ) {
-			printf( 'Not in the app yet. <a class="button" href="%s">Send to the app</a>', esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=tsb_app_sync&order=' . $order->get_id() ), 'tsb_cards_' . $order->get_id() ) ) );
+			printf( 'No welcome code yet: this order is not in the app. <a class="button button-primary" href="%s">Send to the app</a><br><small>App: %s</small>', esc_url( $send ), esc_html( tsb_app_url() ) );
 		} else {
-			echo 'Card links are made when the order is paid.';
+			printf( 'The welcome code and card links are made when the order is paid (Processing or Completed). <a class="button" href="%s">Send to the app now</a>', esc_url( $send ) );
 		}
 		if ( $order->get_meta( '_tsb_activated' ) ) {
 			printf( '<br><strong>Switched on in the app:</strong> %s', esc_html( wp_date( 'j M Y, H:i', (int) $order->get_meta( '_tsb_activated' ) ) ) );
@@ -167,9 +203,26 @@ add_action(
 	'admin_post_tsb_app_sync',
 	function () {
 		$order = tsb_admin_order_from_request();
-		tsb_app_send_paid( $order );
+		tsb_order_tier( $order );
+		$r = tsb_app_send_paid( $order );
+		if ( is_wp_error( $r ) ) {
+			set_transient( 'tsb_sync_error_' . get_current_user_id(), $r->get_error_message(), MINUTE_IN_SECONDS );
+		}
 		wp_safe_redirect( $order->get_edit_order_url() );
 		exit;
+	}
+);
+
+/** After "Send to the app", say why it failed at the top of the order screen. */
+add_action(
+	'admin_notices',
+	function () {
+		$key = 'tsb_sync_error_' . get_current_user_id();
+		$msg = get_transient( $key );
+		if ( $msg ) {
+			delete_transient( $key );
+			printf( '<div class="notice notice-error"><p><strong>Not sent to the app:</strong> %s</p></div>', esc_html( $msg ) );
+		}
 	}
 );
 

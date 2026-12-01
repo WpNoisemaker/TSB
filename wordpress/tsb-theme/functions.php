@@ -235,13 +235,53 @@ function tsb_icon( string $name, int $size = 18 ): string {
 		'truck'    => '<path d="M2.5 6h11v10h-11zM13.5 9.5h4l3 3.5v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
 		'forward'  => '<path d="M14 5l6 6-6 6M20 11H9a5 5 0 0 0-5 5v3"/>',
 		'link'     => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-		'menu'     => '<path d="M4 8h16M4 16h16"/>',
+		'menu'     => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+		'chevron-down' => '<path d="M5 9l7 7 7-7"/>',
 	);
 	return sprintf(
 		'<svg class="icon" width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%2$s</svg>',
 		$size,
 		$p[ $name ] ?? ''
 	);
+}
+
+/* ---------- Menu ---------- */
+
+/** Main menu: label, url, current. "Cards" opens a short list on mobile. */
+function tsb_menu_main(): array {
+	$news = is_home() || is_singular( 'post' ) || is_category();
+	return array(
+		array( 'label' => 'Home', 'url' => home_url( '/' ), 'on' => is_front_page() ),
+		array(
+			'label' => 'Cards',
+			'url'   => tsb_url( 'cards' ),
+			'on'    => is_page( 'cards' ),
+			'sub'   => array(
+				array( 'Compare Pro and Premium', tsb_url( 'cards' ), '' ),
+				array( 'Order TSB Pro', add_query_arg( 'tier', 'pro', tsb_url( 'order' ) ), tsb_price( 'pro' ) ),
+				array( 'Order TSB Premium', add_query_arg( 'tier', 'premium', tsb_url( 'order' ) ), tsb_price( 'premium' ) ),
+			),
+		),
+		array( 'label' => 'How it works', 'url' => tsb_url( 'how-it-works' ), 'on' => is_page( 'how-it-works' ) ),
+		array( 'label' => 'The app', 'url' => tsb_url( 'app' ), 'on' => is_page( 'app' ) || is_page( 'email' ) ),
+		array( 'label' => 'Cases', 'url' => tsb_url( 'cases' ), 'on' => is_page( 'cases' ) ),
+		array( 'label' => 'Business news', 'url' => tsb_url( 'blog' ), 'on' => $news && ! tsb_is_corner() ),
+	);
+}
+
+/** The smaller links under the main menu. */
+function tsb_menu_more(): array {
+	return array(
+		array( 'label' => 'Community', 'url' => tsb_url( 'community' ), 'on' => is_page( 'community' ) ),
+		array( 'label' => 'The Corner', 'url' => tsb_url( 'the-corner' ), 'on' => is_page( 'the-corner' ) || tsb_is_corner() ),
+		array( 'label' => 'Affiliates', 'url' => tsb_url( 'affiliates' ), 'on' => is_page( 'affiliates' ) ),
+		array( 'label' => 'Delivery', 'url' => tsb_url( 'delivery' ), 'on' => is_page( 'delivery' ) ),
+	);
+}
+
+/** A profile from The Corner (posts in the "The Corner" category). */
+function tsb_is_corner(): bool {
+	return is_category( 'the-corner' ) || ( is_singular( 'post' ) && has_category( 'the-corner' ) );
 }
 
 /** Section heading with the small uppercase label on the left. */
