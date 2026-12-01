@@ -15,6 +15,7 @@ define( 'TSB_CORE_FILE', __FILE__ );
 require __DIR__ . '/inc/settings.php';
 require __DIR__ . '/inc/order.php';
 require __DIR__ . '/inc/setup.php';
+require __DIR__ . '/inc/account.php';
 
 /**
  * The catalog: every price, pack size and delivery window the site and the app show.

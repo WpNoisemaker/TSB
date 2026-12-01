@@ -258,3 +258,29 @@ function tsb_read_time(): string {
 	$words = str_word_count( wp_strip_all_tags( (string) get_post_field( 'post_content', get_the_ID() ) ) );
 	return max( 1, (int) ceil( $words / 220 ) ) . ' min read';
 }
+
+/** Favicon and home-screen icon, unless a Site Icon is set in Appearance → Customize. */
+add_action(
+	'wp_head',
+	function () {
+		if ( has_site_icon() ) {
+			return;
+		}
+		printf( '<link rel="icon" type="image/png" sizes="32x32" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/favicon-32.png' ) ) );
+		printf( '<link rel="icon" type="image/png" sizes="512x512" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/icon-512.png' ) ) );
+		printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/apple-touch-icon.png' ) ) );
+	},
+	5
+);
+
+/** Browsers ask for /favicon.ico directly; send them the TSB icon instead of WordPress's. */
+add_action(
+	'do_favicon',
+	function () {
+		if ( ! has_site_icon() ) {
+			wp_safe_redirect( get_theme_file_uri( 'assets/img/favicon-32.png' ), 301 );
+			exit;
+		}
+	},
+	5
+);

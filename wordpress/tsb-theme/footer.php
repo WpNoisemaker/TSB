@@ -23,7 +23,7 @@
 				<a href="<?php echo esc_url( tsb_url( 'affiliates' ) ); ?>">Affiliates</a></div>
 			<div><p class="eyebrow">Help</p>
 				<a href="<?php echo esc_url( tsb_url( 'delivery' ) ); ?>">Delivery</a>
-				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>">Sign in</a>
+				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
 				<a href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener">WhatsApp us</a></div>
 		</div>
 		<div class="foot__base">

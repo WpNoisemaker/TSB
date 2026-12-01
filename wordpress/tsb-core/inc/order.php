@@ -106,6 +106,9 @@ function tsb_rest_create_order( WP_REST_Request $req ) {
 	}
 
 	$order = wc_create_order();
+	if ( get_current_user_id() ) {
+		$order->set_customer_id( get_current_user_id() );
+	}
 	$names = explode( ' ', $p['full_name'], 2 );
 	$addr  = array(
 		'first_name' => $names[0],

@@ -16,6 +16,9 @@ function tsb_setting_fields(): array {
 			'premium_reorder'  => array( 'Premium reorder price', 280000 ),
 			'upgrade_credit'   => array( 'Pro credit when upgrading to Premium', 50000 ),
 		),
+		'Affiliates'                   => array(
+			'affiliate_rate'   => array( 'Commission on each paid order (%)', 10 ),
+		),
 		'Delivery (days)'              => array(
 			'pro_days_min'     => array( 'Pro, from', 7 ),
 			'pro_days_max'     => array( 'Pro, to', 9 ),

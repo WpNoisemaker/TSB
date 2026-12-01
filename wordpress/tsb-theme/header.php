@@ -28,12 +28,12 @@
 			}
 			?>
 			<span class="nav__mobile-extra">
-				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>">Sign in</a>
+				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
 				<a href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener">WhatsApp us</a>
 			</span>
 		</nav>
 		<div class="nav__right">
-			<a class="nav__util" href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo tsb_icon( 'user', 17 ); // phpcs:ignore ?>Sign in</a>
+			<a class="nav__util" href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo tsb_icon( 'user', 17 ); // phpcs:ignore ?><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
 			<a class="nav__util" href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener"><?php echo tsb_icon( 'whatsapp', 17 ); // phpcs:ignore ?>WhatsApp</a>
 			<a class="btn btn--dark btn--sm" href="<?php echo esc_url( tsb_url( 'order' ) ); ?>">Order your cards</a>
 			<button class="nav__toggle" aria-controls="nav-links" aria-expanded="false" aria-label="Menu"><?php echo tsb_icon( 'menu', 22 ); // phpcs:ignore ?></button>
