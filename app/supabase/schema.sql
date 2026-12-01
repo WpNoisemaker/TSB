@@ -585,3 +585,34 @@ create trigger therapy_bank before insert on therapy_sessions for each row execu
 grant update (vault) on profiles to authenticated;
 
 -- Public photo bucket rules above also cover lesson and story images uploaded by TSB.
+
+-- =====================================================================
+-- Part 3: the TSB team and the admin area (app.tsbcard.ng/admin). Safe to run again.
+-- The owner is OWNER_EMAIL in Vercel and can't be removed here. Everyone else is a row
+-- in `team`, added from Admin → Team. Only the server (service role) reads these tables.
+-- Roles: admin (everything but Team), content (Content, Community), support (Users, Therapy,
+-- Community), finance (Coins, Affiliates). Every role sees the Overview.
+-- =====================================================================
+create table if not exists team (
+  email text primary key check (email = lower(email)),
+  role text not null check (role in ('admin', 'content', 'support', 'finance')),
+  name text not null default '',
+  added_by text not null default '',
+  created_at timestamptz not null default now()
+);
+create table if not exists admin_log (
+  id bigint generated always as identity primary key,
+  actor text not null,
+  action text not null,
+  target text not null default '',
+  detail jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+alter table team enable row level security;
+alter table admin_log enable row level security;
+-- No policies on purpose: members can't read or write either table.
+
+-- Pausing an account stops its card page from opening. Set from Admin → Users.
+alter table profiles add column if not exists paused boolean not null default false;
+-- Community reports the team has dealt with.
+alter table reports add column if not exists resolved_at timestamptz;

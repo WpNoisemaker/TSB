@@ -14,6 +14,7 @@ const Discover = lazy(() => import('./screens/Discover'));
 const Me = lazy(() => import('./screens/Me'));
 const Plan = lazy(() => import('./screens/Plan'));
 const Private = lazy(() => import('./screens/Private'));
+const Admin = lazy(() => import('./screens/Admin'));
 
 const TOP = ['/', '/network', '/inbox', '/meetings', '/card', '/discover', '/community', '/me'];
 const isDark = (p: string) => (p.startsWith('/card') && !/^\/card\/(page|orders)/.test(p)) || p.startsWith('/me') || p.startsWith('/private') || p.startsWith('/money') || ['/approve', '/exchange', '/setup/live', '/setup/notify'].includes(p);
@@ -42,6 +43,9 @@ export default function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark || session !== 'in' ? '#0D0E11' : '#F6F6F3');
     document.body.style.background = dark || session !== 'in' ? '#0D0E11' : '#F6F6F3';
   }, [dark, session]);
+
+  // TSB Admin has its own sign-in: team members may have no cards or profile.
+  if (loc.pathname.startsWith('/admin')) return <Suspense fallback={<Skeleton />}><Routes><Route path="/admin/*" element={<Admin />} /></Routes></Suspense>;
 
   if (session === 'loading') return <div className="app dark"><main className="main"><Skeleton /></main></div>;
 

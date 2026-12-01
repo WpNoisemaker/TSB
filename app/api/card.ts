@@ -14,11 +14,11 @@ async function load(token: string) {
   const pack = card?.packs as unknown as { owner: string | null; status: string; tier: string; size: number } | null;
   if (!card || !pack?.owner || pack.status === 'cancelled') return null;
   const [{ data: owner }, { data: page }, { data: auth }] = await Promise.all([
-    db().from('profiles').select('id, name, title, org, city, phone, tier, brand, hours, email_handle, forward_to, mailbox, meet_link, zoom_link').eq('id', pack.owner).single(),
+    db().from('profiles').select('id, name, title, org, city, phone, tier, paused, brand, hours, email_handle, forward_to, mailbox, meet_link, zoom_link').eq('id', pack.owner).single(),
     db().from('pages').select('content').eq('owner', pack.owner).maybeSingle(),
     db().auth.admin.getUserById(pack.owner),
   ]);
-  if (!owner) return null;
+  if (!owner || owner.paused) return null; // paused from Admin → Users
   return { card, owner, content: (page?.content || {}) as PageContent, loginEmail: auth.user?.email || '' };
 }
 

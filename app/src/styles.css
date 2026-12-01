@@ -281,3 +281,50 @@ textarea.input { min-height: 120px; resize: vertical; line-height: 1.5; }
 .meter--over i { background: #C8553D; }
 .pill-row .list__s { -webkit-line-clamp: 4; }
 .sponsored .k { flex-wrap: wrap; gap: 4px 12px; }
+
+/* ---------- TSB Admin (/admin) ---------- */
+.adm { --gut: 16px; }
+.adm input:not([type=checkbox]):not([type=radio]), .adm select, .adm textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--rule); background: var(--tile); color: var(--fg); border-radius: 0; font: inherit; font-size: 16px; }
+.adm select { width: auto; max-width: 100%; }
+.adm .field > select { width: 100%; }
+.adm .grid2 { grid-template-columns: 1fr; gap: 0 12px; }
+.adm .grid2 .field + .field { margin-top: 14px; }
+@media (min-width: 640px) { .adm .grid2 { grid-template-columns: 1fr 1fr; } .adm .grid2 .field + .field { margin-top: 0; } }
+.adm input:focus, .adm select:focus, .adm textarea:focus { outline: none; border-color: var(--fg); }
+.adm .row-gap input[type=time] { width: 120px; }
+.adm__nav { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--rule); padding: env(safe-area-inset-top) var(--gut) 0; }
+.adm__brand { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.adm__links { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--gut) * -1); padding: 0 var(--gut) 8px; }
+.adm__links::-webkit-scrollbar { display: none; }
+.adm__links a { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; font-size: 14px; font-weight: 500; color: var(--sub); white-space: nowrap; }
+.adm__links a.active { color: var(--fg); font-weight: 600; background: var(--tile); box-shadow: inset 0 -2px 0 var(--gold); }
+.adm__who { display: flex; align-items: center; gap: 10px; padding: 0 0 8px; }
+.adm__who > span.tiny { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.adm__who button { background: none; border: 0; padding: 0; margin-left: auto; cursor: pointer; color: var(--sub); }
+.adm__main { max-width: 860px; margin: 0 auto; padding: 20px var(--gut) 64px; }
+.adm__main--narrow { max-width: 420px; }
+.adm__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin: 8px 0 20px; }
+.adm__stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.adm__stats .stat b { font-size: 26px; }
+.adm__search { margin-bottom: 4px; }
+.adm__kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+.adm__kv span { color: var(--sub); }
+.adm__kv b { font-weight: 600; overflow-wrap: anywhere; }
+.adm__tag { display: inline-block; margin-left: 8px; padding: 1px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; background: var(--canvas); color: var(--sub); vertical-align: 2px; }
+.adm__role { flex: none; display: inline-block; padding: 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--gold); color: var(--fg); }
+.adm__tier { text-transform: capitalize; font-weight: 600; color: var(--fg); }
+.adm__tier--premium { color: var(--gold); }
+.adm .list > li { cursor: default; }
+.adm .list > li[onclick], .adm .list > a, .adm .list > button { cursor: pointer; }
+@media (min-width: 640px) { .adm__stats { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 960px) {
+  .adm__nav { position: fixed; inset: 0 auto 0 0; width: var(--rail); display: flex; flex-direction: column; padding: 24px 16px; border-bottom: 0; border-right: 1px solid var(--rule); }
+  .adm__brand { margin: 0 0 20px 12px; }
+  .adm__links { flex-direction: column; overflow: visible; margin: 0; padding: 0; }
+  .adm__links a { min-height: 44px; }
+  .adm__links a.active { box-shadow: inset 2px 0 0 var(--gold); }
+  .adm__who { display: grid; gap: 6px; justify-items: start; margin-top: auto; padding: 0 12px; }
+  .adm__who button { margin-left: 0; }
+  .adm__main { margin-left: calc(var(--rail) + max(0px, (100vw - var(--rail) - 860px) / 2)); padding-top: 32px; }
+  .adm .scrim { align-items: center; }
+}

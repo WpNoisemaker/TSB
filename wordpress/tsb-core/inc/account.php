@@ -259,3 +259,52 @@ function tsb_save_user_fields( int $id ): void {
 
 /** Customers never need the WordPress dashboard or toolbar. */
 add_filter( 'show_admin_bar', fn( $show ) => current_user_can( 'edit_posts' ) ? $show : false );
+
+/*
+ * For the app's admin area (Admin → Affiliates). Signed calls only, like the rest of the app bridge.
+ * The app checks who is asking (owner or finance) before it calls these.
+ */
+add_action(
+	'rest_api_init',
+	function () {
+		$signed = array( 'methods' => 'POST', 'permission_callback' => 'tsb_app_signed' );
+		register_rest_route( 'tsb/v1', '/admin/affiliates', $signed + array( 'callback' => 'tsb_rest_admin_affiliates' ) );
+		register_rest_route( 'tsb/v1', '/admin/payout', $signed + array( 'callback' => 'tsb_rest_admin_payout' ) );
+	}
+);
+
+function tsb_rest_admin_affiliates() {
+	$out = array();
+	foreach ( get_users( array( 'meta_key' => 'tsb_ref_code', 'meta_compare' => '!=', 'meta_value' => '', 'number' => 500 ) ) as $u ) {
+		$s     = tsb_affiliate_stats( $u );
+		$out[] = array(
+			'id'     => $u->ID,
+			'name'   => trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name,
+			'email'  => $u->user_email,
+			'code'   => $s['code'],
+			'clicks' => $s['clicks'],
+			'orders' => $s['orders'],
+			'earned' => $s['earned'],
+			'paid'   => $s['paid'],
+			'due'    => $s['due'],
+			'bank'   => implode( ' · ', array_filter( array( get_user_meta( $u->ID, 'tsb_payout_bank', true ), get_user_meta( $u->ID, 'tsb_payout_account_number', true ), get_user_meta( $u->ID, 'tsb_payout_account_name', true ) ) ) ),
+		);
+	}
+	usort( $out, fn( $a, $b ) => $b['due'] <=> $a['due'] );
+	return array( 'rate' => (float) tsb_settings()['affiliate_rate'], 'affiliates' => $out );
+}
+
+/** Record a payout: adds the amount to what's been paid so far. */
+function tsb_rest_admin_payout( WP_REST_Request $req ) {
+	$u      = get_user_by( 'id', absint( $req->get_param( 'user' ) ) );
+	$amount = (float) $req->get_param( 'amount' );
+	if ( ! $u || ! get_user_meta( $u->ID, 'tsb_ref_code', true ) ) {
+		return new WP_Error( 'tsb_affiliate', 'That affiliate wasn’t found.', array( 'status' => 404 ) );
+	}
+	if ( $amount <= 0 ) {
+		return new WP_Error( 'tsb_affiliate', 'Enter an amount above zero.', array( 'status' => 400 ) );
+	}
+	update_user_meta( $u->ID, 'tsb_paid_out', (float) get_user_meta( $u->ID, 'tsb_paid_out', true ) + $amount );
+	$s = tsb_affiliate_stats( $u );
+	return array( 'ok' => true, 'paid' => $s['paid'], 'due' => $s['due'] );
+}
