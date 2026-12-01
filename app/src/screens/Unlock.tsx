@@ -1,4 +1,5 @@
 // A1–A6: no card, no app. Scan a card, enter the code from the packaging, set up the page, done.
+import { useCoinRules } from '../lib/economy';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { auth, db, server, sb, DEMO } from '../lib/data';
@@ -197,6 +198,7 @@ export function Setup() {
 
 function Live() {
   const { me } = useApp();
+  const coins = useCoinRules(me.tier);
   const nav = useNavigate();
   return (
     <div className="screen" style={{ paddingTop: 'max(32px, env(safe-area-inset-top))' }}>
@@ -204,7 +206,7 @@ function Live() {
       <h1 className="h1" style={{ fontSize: 40 }}>Your card is <span className="bracket">live.</span></h1>
       <p className="lede" style={{ marginTop: 12 }}>Anyone who scans one of your cards now lands on your page. Every visit, email and booking shows up here.</p>
       <ul className="list" style={{ marginTop: 20 }}>
-        {['Your page is published', `${me.tier === 'premium' ? '1,000' : '100'} welcome coins in your wallet`, 'Network ready for your first contact'].map((t) => (
+        {['Your page is published', `${coins.welcome.toLocaleString('en-NG')} welcome coins in your wallet`, 'Network ready for your first contact'].map((t) => (
           <li key={t}><Check on onChange={() => {}} label={t} /><span className="list__main">{t}</span></li>
         ))}
       </ul>

@@ -4,6 +4,7 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
 import { demoAdmin } from './demoAdmin';
 import type { Catalog, Story } from './types';
+import { COIN_DEFAULTS as R } from './economy';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -107,10 +108,11 @@ export const db = {
       if (fn === 'read_episode') {
         const ep = demoStore.episodes.find((e) => e.id === args?.ep) as { id: number; n: number; body: string } | undefined;
         if (!ep) throw new Error('Episode not found');
-        if (ep.n > 2 && !demoStore.unlocks.some((u) => u.episode_id === ep.id)) {
+        const price = demoStore.profiles[0].tier === 'premium' ? R.episode_price_premium : R.episode_price_pro;
+        if (ep.n > R.free_episodes && !demoStore.unlocks.some((u) => u.episode_id === ep.id)) {
           const bal = demoStore.coins.reduce((s, c) => s + Number(c.amount), 0);
-          if (bal < 20) throw new Error('You need 20 coins to unlock this episode');
-          demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -20, reason: 'Story episode', created_at: new Date().toISOString() });
+          if (bal < price) throw new Error(`You need ${price} coins to unlock this episode`);
+          demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -price, reason: 'Story episode', created_at: new Date().toISOString() });
           demoStore.unlocks.push({ owner: DEMO_ID, episode_id: ep.id });
         }
         return ep.body as T;
@@ -119,7 +121,7 @@ export const db = {
         const me = demoStore.profiles[0] as { last_claim: string; tier: string; streak: number };
         const today = new Date().toISOString().slice(0, 10);
         if (me.last_claim === today) return 0 as T;
-        const amt = me.tier === 'premium' ? 20 : 10;
+        const amt = me.tier === 'premium' ? R.daily_premium : R.daily_pro;
         me.last_claim = today; me.streak += 1;
         demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: amt, reason: 'Daily streak', created_at: new Date().toISOString() });
         return amt as T;
@@ -161,7 +163,7 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
     return { email: 'bello.habeeb@gmail.com', token_hash: 'demo', first: true };
   }
   if (path === 'me' && b.a === 'order') return { url: `${WP_URL}/order/?demo=1`, order: 'demo' };
-  if (path === 'coins?a=bundles') return { on: false, bundles: [{ id: 'b1', coins: 200, naira: 1000 }, { id: 'b2', coins: 1100, naira: 5000, popular: true }, { id: 'b3', coins: 2400, naira: 10000 }, { id: 'b4', coins: 5000, naira: 20000 }] };
+  if (path === 'coins?a=bundles') return { on: false, bundles: [1, 2, 3, 4].map((n) => ({ id: `b${n}`, coins: R[`bundle_${n}_coins` as keyof typeof R], naira: R[`bundle_${n}_naira` as keyof typeof R], ...(n === 2 ? { popular: true } : {}) })) };
   if (path.startsWith('coins')) throw new Error('Demo: payment opens Paystack once the app is live.');
   if (path.startsWith('google')) throw new Error('Demo: Google opens once the app is live.');
   if (path === 'me' && b.a === 'event-message') return { sent: demoStore.rsvps.filter((r) => r.event_id === b.event && r.answer !== 'no' && r.email).length };

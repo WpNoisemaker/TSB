@@ -1,15 +1,14 @@
 // Buying coins on the web app with Paystack. Native builds will swap this for App Store / Play billing.
 import type { VercelRequest } from '@vercel/node';
 import { createHmac } from 'node:crypto';
-import { db, env, handle, HttpError, user, rawBody, randomToken, safeEqual, notify } from '../server/lib.js';
+import { coinRules, db, env, handle, HttpError, user, rawBody, randomToken, safeEqual, notify } from '../server/lib.js';
 
-// Four bundles in naira. Change sizes and prices here.
-export const BUNDLES = [
-  { id: 'b1', coins: 200, naira: 1000 },
-  { id: 'b2', coins: 1100, naira: 5000, popular: true },
-  { id: 'b3', coins: 2400, naira: 10000 },
-  { id: 'b4', coins: 5000, naira: 20000 },
-];
+// Four bundles in naira. Sizes and prices live in the coin_rules table (bundle_N_coins, bundle_N_naira).
+async function bundles() {
+  const r = await coinRules();
+  return [1, 2, 3, 4].filter((n) => r[`bundle_${n}_coins`] > 0 && r[`bundle_${n}_naira`] > 0)
+    .map((n) => ({ id: `b${n}`, coins: r[`bundle_${n}_coins`], naira: r[`bundle_${n}_naira`], ...(n === 2 ? { popular: true } : {}) }));
+}
 
 async function paystack(path: string, body?: unknown) {
   if (!env.paystackKey) throw new HttpError(503, 'Buying coins is not switched on yet (PAYSTACK_SECRET_KEY).');
@@ -42,7 +41,7 @@ export const config = { api: { bodyParser: false } };
 
 export default handle(async (req: VercelRequest) => {
   const a = String(req.query.a || '');
-  if (a === 'bundles') return { bundles: BUNDLES, on: !!env.paystackKey };
+  if (a === 'bundles') return { bundles: await bundles(), on: !!env.paystackKey };
 
   if (a === 'hook') {
     const body = await rawBody(req);
@@ -57,7 +56,7 @@ export default handle(async (req: VercelRequest) => {
   const u = await user(req);
   const b = JSON.parse((await rawBody(req)) || '{}') as { bundle?: string; reference?: string };
   if (a === 'buy') {
-    const bundle = BUNDLES.find((x) => x.id === b.bundle);
+    const bundle = (await bundles()).find((x) => x.id === b.bundle);
     if (!bundle) throw new HttpError(400, 'Pick a bundle.');
     const reference = `coins_${randomToken(12)}`;
     await db().from('coin_orders').insert({ reference, owner: u.id, coins: bundle.coins, amount: bundle.naira * 100 });

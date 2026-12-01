@@ -178,3 +178,10 @@ export async function notify(owner: string, kind: string, text: string, link = '
   const { pushTo } = await import('./push.js');
   await pushTo(owner, kind, text, link).catch((e) => console.error('push', e));
 }
+
+/** The coin economy (coin_rules table): every amount earned, charged or sold. Edit the table to tune it. */
+export async function coinRules(): Promise<Record<string, number>> {
+  const { data, error } = await db().from('coin_rules').select('key, value');
+  if (error) throw new HttpError(500, 'Could not read the coin rules.');
+  return Object.fromEntries((data || []).map((r: { key: string; value: number }) => [r.key, r.value]));
+}

@@ -16,7 +16,8 @@ const Plan = lazy(() => import('./screens/Plan'));
 const Private = lazy(() => import('./screens/Private'));
 const Admin = lazy(() => import('./screens/Admin'));
 
-const TOP = ['/', '/network', '/inbox', '/meetings', '/card', '/discover', '/community', '/me'];
+// Main screens keep the tab bar. Every Network tab (People, Inbox, Meetings, Events) counts, with or without a trailing slash.
+const TOP = /^\/(network|inbox|meetings|events|card|discover|community|me)?\/?$/;
 const isDark = (p: string) => (p.startsWith('/card') && !/^\/card\/(page|orders)/.test(p)) || p.startsWith('/me') || p.startsWith('/private') || p.startsWith('/money') || ['/approve', '/exchange', '/setup/live', '/setup/notify'].includes(p);
 
 export default function App() {
@@ -37,6 +38,12 @@ export default function App() {
   }, []);
 
   useEffect(() => { refreshMe(); return auth.onChange(refreshMe); }, [refreshMe]);
+  useEffect(() => {
+    if (session !== 'in') return;
+    const ric = (window as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback;
+    const t = ric ? ric(preload) : window.setTimeout(preload, 1500);
+    return () => { if (!ric) clearTimeout(t); };
+  }, [session]);
 
   const dark = isDark(loc.pathname);
   useEffect(() => {
@@ -65,12 +72,12 @@ export default function App() {
     );
   }
 
-  const top = TOP.includes(loc.pathname);
+  const top = TOP.test(loc.pathname);
   return (
     <AppCtx.Provider value={{ me, tier: me.tier, refreshMe, toast: show, unread, setUnread }}>
       <div className={`app app--tabs${dark ? ' dark' : ''}`}>
         <Rail />
-        <main className="main" key={loc.pathname.split('/')[1]}>
+        <main className="main" key={section(loc.pathname)}>
           <Suspense fallback={<Skeleton />}>
             <Routes>
               <Route path="/" element={<Today />} />
@@ -104,6 +111,12 @@ export default function App() {
     </AppCtx.Provider>
   );
 }
+
+/** Which tab a path belongs to. Moving inside one tab (Network → Inbox → Events) keeps the screen mounted instead of rebuilding it. */
+const section = (path: string) => NAV.find(([to]) => active(path, to))?.[0] ?? path.split('/')[1];
+
+/** Fetch the other screens' code while the phone is idle, so the first tap on a tab doesn't wait on the network. */
+const preload = () => [import('./screens/Network'), import('./screens/Card'), import('./screens/Discover'), import('./screens/Me'), import('./screens/Plan'), import('./screens/Private')];
 
 const NAV: [string, string, string][] = [['/', 'Today', 'home'], ['/network', 'Network', 'people'], ['/card', 'Card', 'card'], ['/discover', 'Discover', 'compass'], ['/me', 'Me', 'user']];
 const active = (path: string, to: string) => to === '/'

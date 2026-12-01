@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useNavigate } from 'react-router-dom';
 import { reducedMotion } from '../lib/platform';
 import type { Profile, Tier } from '../lib/types';
+import coinUrl from '../assets/coin.svg';
+import coinSmUrl from '../assets/coin-sm.svg';
 
 // ---------- Icons (stroke, 24 grid) ----------
 const P: Record<string, string> = {
@@ -32,6 +34,21 @@ export function Icon({ n, s = 20, w = 1.7 }: { n: keyof typeof P | string; s?: n
     <svg className="icon" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={P[n] || ''} />
     </svg>
+  );
+}
+
+/** The TSB gold coin. One cached SVG; sizes of 24px and under use a simpler drawing so the mark stays readable. */
+export function GoldCoin({ s = 16, className = '' }: { s?: number; className?: string }) {
+  return <img className={`coin ${className}`} src={s <= 24 ? coinSmUrl : coinUrl} width={s} height={Math.round(s * 1.044)} alt="" aria-hidden="true" decoding="async" draggable={false} />;
+}
+
+/** A small pile of coins for bigger amounts (1 to 4 coins). */
+export function CoinStack({ n, s = 30 }: { n: number; s?: number }) {
+  const k = Math.max(1, Math.min(4, n));
+  return (
+    <span className="coinstack" style={{ width: s + (k - 1) * s * 0.22, height: s * 1.044 + (k - 1) * s * 0.12 }} aria-hidden="true">
+      {Array.from({ length: k }, (_, i) => <span key={i} style={{ left: i * s * 0.22, bottom: i * s * 0.12 }}><GoldCoin s={s} /></span>)}
+    </span>
   );
 }
 

@@ -1,10 +1,11 @@
 // TSB Admin (app.tsbcard.ng/admin): the owner and the TSB team run the product from here.
 // What each person sees depends on their role; the server checks the role again on every call.
+import { useCoinRules } from '../lib/economy';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { auth, server, DEMO } from '../lib/data';
 import { ago, naira } from '../lib/format';
-import { Empty, ErrorNote, Field, Icon, Seg, Sheet, Skeleton, Switch, useAction, useLoad, useToast } from '../ui/kit';
+import { Empty, ErrorNote, Field, GoldCoin, Icon, Seg, Sheet, Skeleton, Switch, useAction, useLoad, useToast } from '../ui/kit';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Me = { email: string; name: string; role: string; screens: string[]; wpAdmin: string };
@@ -73,7 +74,7 @@ export default function Admin() {
         <div className="adm__brand"><span className="logo">TSB<i /></span><span className="k">Admin</span></div>
         <div className="adm__links" ref={links}>
           {me.screens.map((s) => (
-            <NavLink key={s} to={`/admin/${s}`}><Icon n={SCREENS[s][1]} s={18} />{SCREENS[s][0]}</NavLink>
+            <NavLink key={s} to={`/admin/${s}`}>{s === 'coins' ? <GoldCoin s={18} /> : <Icon n={SCREENS[s][1]} s={18} />}{SCREENS[s][0]}</NavLink>
           ))}
           <a href={`${me.wpAdmin}edit.php?post_type=shop_order`} target="_blank" rel="noopener"><Icon n="box" s={18} />Orders ↗</a>
           <a href={`${me.wpAdmin}options-general.php?page=tsb`} target="_blank" rel="noopener"><Icon n="gear" s={18} />Prices ↗</a>
@@ -139,8 +140,8 @@ function SignIn() {
 function Overview() {
   const { data, error, reload } = useLoad(() => api('overview'));
   if (!data) return <><Head title="Overview" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</>;
-  const stat = (n: number | string, label: string, to?: string) => {
-    const inner = <><b>{typeof n === 'number' ? n.toLocaleString('en-NG') : n}</b><span>{label}</span></>;
+  const stat = (n: number | string, label: string, to?: string, coin = false) => {
+    const inner = <><b className={coin ? 'amt' : undefined}>{coin && <GoldCoin s={22} />}{typeof n === 'number' ? n.toLocaleString('en-NG') : n}</b><span>{label}</span></>;
     return to ? <Link className="tile stat" to={to}>{inner}</Link> : <div className="tile stat">{inner}</div>;
   };
   return (
@@ -152,7 +153,7 @@ function Overview() {
         {stat(data.fresh, 'Joined this week')}
         {stat(`${data.opened}/${data.cards}`, 'Cards opened at least once')}
         {stat(data.views, 'Page views, last 7 days')}
-        {stat(data.coins, 'Coins held by members')}
+        {stat(data.coins, 'Coins held by members', undefined, true)}
         {stat(naira(data.coinSales), 'Coin sales, last 30 days')}
         {stat(data.sessions, 'Therapy sessions ahead')}
         {stat(data.reports, 'Community reports open')}
@@ -216,7 +217,7 @@ function UserDetail({ toast }: Toast) {
         <span>Phone</span><b>{p.phone || '—'}</b>
         <span>Joined</span><b>{when(p.created_at)}</b>
         <span>Page last saved</span><b>{data.pageUpdated ? ago(data.pageUpdated) : 'Not yet'}</b>
-        <span>Coins</span><b>{data.balance.toLocaleString('en-NG')}</b>
+        <span>Coins</span><b className="amt"><GoldCoin s={16} />{data.balance.toLocaleString('en-NG')}</b>
       </div>
 
       <section className="sec">
@@ -250,7 +251,7 @@ function UserDetail({ toast }: Toast) {
         <div className="sec__h"><span className="k">Recent coins</span></div>
         <ul className="list">
           {data.coins.map((c: Row, i: number) => (
-            <li key={i}><span className="list__main"><span className="list__t">{c.reason}</span><span className="list__s">{ago(c.created_at)}</span></span><span className="list__end" style={{ color: c.amount < 0 ? 'var(--red, #B3261E)' : undefined }}>{c.amount > 0 ? '+' : ''}{c.amount}</span></li>
+            <li key={i}><span className="list__main"><span className="list__t">{c.reason}</span><span className="list__s">{ago(c.created_at)}</span></span><span className="list__end amt" style={{ color: c.amount < 0 ? 'var(--red, #B3261E)' : undefined }}><GoldCoin s={14} />{c.amount > 0 ? '+' : ''}{c.amount}</span></li>
           ))}
           {!data.coins.length && <li><span className="small">No coins yet.</span></li>}
         </ul>
@@ -332,6 +333,7 @@ function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () =>
 }
 
 function Episodes({ story, close, toast }: { story: Row; close: () => void } & Toast) {
+  const { all: r } = useCoinRules('pro');
   const { data, reload } = useLoad(() => api('episodes', { story: story.id }), [story.id]);
   const [ep, setEp] = useState<Row | null>(null);
   const { busy, err, run } = useAction();
@@ -339,7 +341,7 @@ function Episodes({ story, close, toast }: { story: Row; close: () => void } & T
   return (
     <Sheet open onClose={close} label="Episodes">
       <h2 className="h3">{story.title}</h2>
-      <p className="tiny" style={{ marginTop: 4 }}>Episodes 1 and 2 are free. The rest cost 20 coins each.</p>
+      <p className="tiny" style={{ marginTop: 4 }}>The first {r.free_episodes} episodes are free. The rest cost {r.episode_price_pro} coins each on Pro, {r.episode_price_premium} on Premium. Prices live in the coin_rules table.</p>
       {!ep ? <>
         <ul className="list" style={{ marginTop: 12 }}>
           {list.map((e) => <li key={e.id} onClick={() => setEp({ ...e })}><span className="list__main"><span className="list__t">{e.n}. {e.title}</span></span><Icon n="chev" s={16} /></li>)}
@@ -407,14 +409,14 @@ function Coins({ toast }: Toast) {
         <section className="sec">
           <div className="sec__h"><span className="k">Coin purchases</span></div>
           <ul className="list">
-            {data.orders.map((o: Row) => <li key={o.reference}><span className="list__main"><span className="list__t">{o.name || 'Member'} · {o.coins.toLocaleString('en-NG')} coins</span><span className="list__s">{naira(o.naira)} · {o.status} · {ago(o.created_at)}</span></span></li>)}
+            {data.orders.map((o: Row) => <li key={o.reference}><GoldCoin s={28} /><span className="list__main"><span className="list__t">{o.name || 'Member'} · {o.coins.toLocaleString('en-NG')} coins</span><span className="list__s">{naira(o.naira)} · {o.status} · {ago(o.created_at)}</span></span></li>)}
             {!data.orders.length && <li><span className="small">No purchases yet.</span></li>}
           </ul>
         </section>
         <section className="sec">
           <div className="sec__h"><span className="k">Latest movements</span></div>
           <ul className="list">
-            {data.ledger.map((c: Row) => <li key={c.id}><span className="list__main"><span className="list__t">{c.name || 'Member'}</span><span className="list__s">{c.reason} · {ago(c.created_at)}</span></span><span className="list__end">{c.amount > 0 ? '+' : ''}{c.amount}</span></li>)}
+            {data.ledger.map((c: Row) => <li key={c.id}><span className="list__main"><span className="list__t">{c.name || 'Member'}</span><span className="list__s">{c.reason} · {ago(c.created_at)}</span></span><span className="list__end amt"><GoldCoin s={14} />{c.amount > 0 ? '+' : ''}{c.amount}</span></li>)}
           </ul>
         </section>
       </>}
