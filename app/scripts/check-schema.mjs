@@ -24,4 +24,15 @@ console.log((await db.query(`select author_name, author_tier, mine from communit
 console.log((await db.query(`select sum(amount)::int as coins from coins where owner='${u}'`)).rows);
 console.log((await db.query(`select claim_daily() as a, claim_daily() as b`)).rows);
 try { await db.exec(`insert into saved_posts (owner, post_id) select '${u}', id from posts limit 1`); } catch (e) { console.log('pro save blocked:', e.message); }
+// Stories: 2 free episodes, then 20 coins each, once.
+await db.exec(`insert into content (kind, title) values ('story','Test'); insert into episodes (story_id, n, title, body) select id, g, 'Ep '||g, 'Body '||g from content, generate_series(1,3) g`);
+const ep3 = (await db.query(`select id from episodes where n = 3`)).rows[0].id;
+const before = (await db.query(`select sum(amount)::int s from coins where owner='${u}'`)).rows[0].s;
+await db.query(`select read_episode(${ep3})`); await db.query(`select read_episode(${ep3})`);
+const after = (await db.query(`select sum(amount)::int s from coins where owner='${u}'`)).rows[0].s;
+if (before - after !== 20) throw new Error('episode charge wrong: ' + (before - after));
+// Therapy: time bank enforced.
+await db.exec(`insert into profiles (id, name, is_therapist) select '${v}', 'x', true where false; insert into therapists (id, name) values ('${v}', 'Dr Ada')`);
+try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`); throw new Error('bank not enforced'); } catch (e) { if (!/therapy time/.test(e.message)) throw e; }
+await db.exec(`update profiles set therapy_minutes = 120 where id = '${u}'; insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`);
 console.log('schema ok');

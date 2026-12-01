@@ -6,7 +6,8 @@ export type Profile = {
   meet_link: string; zoom_link: string;
   hours: { days: number[]; start: string; end: string; lengths: number[]; platforms: string[] };
   brand: { bg?: string; fg?: string; accent?: string; font?: string } | null;
-  pseudonym: string; notify: { visits: 'hourly' | 'daily' | 'off'; emails: boolean; meetings: boolean; briefing: boolean };
+  pseudonym: string; notify: { visits: 'hourly' | 'daily' | 'off'; emails: boolean; meetings: boolean; briefing: boolean; quiet?: boolean };
+  therapy_minutes: number; is_therapist: boolean; vault: { salt: string; iv: string; check: string } | null;
   last_claim: string | null; streak: number; created_at: string;
 };
 
@@ -35,8 +36,8 @@ export type Message = {
   subject: string; body: string; source: 'page' | 'mail' | 'booking'; read_at: string | null; created_at: string;
 };
 
-export type Booking = { id: string; guest_name: string; guest_email: string; note: string; starts_at: string; minutes: number; platform: 'meet' | 'zoom' };
-export type Task = { id: string; title: string; due: string; at: string | null; done: boolean; created_at: string };
+export type Booking = { id: string; guest_name: string; guest_email: string; note: string; starts_at: string; minutes: number; platform: 'meet' | 'zoom'; meeting_url?: string };
+export type Task = { id: string; title: string; due: string; at: string | null; done: boolean; remind_at: string | null; private: boolean; repeat: '' | 'daily' | 'weekdays' | 'weekly'; created_at: string };
 export type Note = { id: number; kind: string; text: string; link: string; read_at: string | null; created_at: string };
 export type Coin = { id: number; amount: number; reason: string; created_at: string };
 export type PageEvent = { id: number; type: string; district: string; created_at: string };
@@ -51,3 +52,17 @@ export type Catalog = {
   upgrade: { credit: number; price: number };
   links: { whatsapp: string; app: string };
 };
+
+export type TsbEvent = { id: string; token: string; title: string; starts_at: string; place: string; details: string; created_at: string };
+export type Rsvp = { id: string; event_id: string; name: string; email: string; answer: 'yes' | 'no' | 'maybe'; created_at: string };
+export type Content = { id: number; kind: 'lesson' | 'story' | 'role' | 'ad'; title: string; summary: string; image_url: string; audio_url: string; link: string; partner: string; meta: { chapters?: { t: string; at: number }[]; org?: string; place?: string; type?: string; minutes?: number; why?: string }; created_at: string };
+export type Episode = { id: number; story_id: number; n: number; title: string };
+export type Mood = { day: string; score: number };
+export type JournalEntry = { id: string; iv: string; body: string; created_at: string };
+export type Envelope = { id: string; name: string; budget: number; spent: number };
+export type Goal = { id: string; name: string; target: number; saved: number };
+export type Bill = { id: string; name: string; amount: number; due_day: number; paid_month: string };
+export type Therapist = { id: string; name: string; credentials: string; bio: string; slots: { day: number; start: string }[] };
+export type TherapySession = { id: string; client: string; therapist: string; starts_at: string; minutes: number; status: 'booked' | 'cancelled' };
+export type TherapyMessage = { id: number; session_id: string; sender: string; body: string; created_at: string };
+export type Bundle = { id: string; coins: number; naira: number; popular?: boolean };

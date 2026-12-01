@@ -13,6 +13,13 @@ export const env = {
   resendKey: process.env.RESEND_API_KEY || '',
   mailFrom: process.env.MAIL_FROM || 'TSB Card <hello@tsbcard.ng>',
   inboundKey: process.env.INBOUND_SECRET || '',
+  // Optional services. Each feature says so in the app until its keys are set.
+  paystackKey: process.env.PAYSTACK_SECRET_KEY || '',
+  googleId: process.env.GOOGLE_CLIENT_ID || '',
+  googleSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  vapidPublic: process.env.VITE_VAPID_PUBLIC_KEY || '',
+  vapidPrivate: process.env.VAPID_PRIVATE_KEY || '',
+  cronSecret: process.env.CRON_SECRET || '',
 };
 
 let admin: SupabaseClient | null = null;
@@ -164,6 +171,9 @@ export function phoneE164(raw: string) {
   return /^[789]\d{9}$/.test(d) ? '+234' + d : '';
 }
 
+/** In-app notification, plus a push to the owner's phones when they've switched push on. */
 export async function notify(owner: string, kind: string, text: string, link = '') {
   await db().from('notifications').insert({ owner, kind, text, link });
+  const { pushTo } = await import('./push.js');
+  await pushTo(owner, kind, text, link).catch((e) => console.error('push', e));
 }

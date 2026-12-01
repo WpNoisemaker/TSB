@@ -1,6 +1,6 @@
 // Demo data: Bello Habeeb Adeshina's account, used when Supabase isn't configured yet
 // (local preview, or a Vercel preview before the keys are set). Nothing here is sent anywhere.
-import type { Catalog, Coin, Contact, Booking, Message, Note, PageContent, PageEvent, Pack, Post, Profile, Reply, Story, Task } from './types';
+import type { Bill, Catalog, Coin, Contact, Content, Booking, Envelope, Goal, Message, Mood, Note, PageContent, PageEvent, Pack, Post, Profile, Reply, Rsvp, Story, Task, Therapist, TherapySession, TsbEvent } from './types';
 
 export const DEMO_ID = '00000000-0000-4000-8000-000000000001';
 const now = Date.now();
@@ -26,6 +26,7 @@ const profile: Profile = {
   brand: tier === 'premium' ? { bg: '#1F45E6', fg: '#FFFFFF', accent: '#DFFF1C' } : null,
   pseudonym: 'Quiet Falcon 82', notify: { visits: 'daily', emails: true, meetings: true, briefing: true },
   last_claim: day(-1), streak: 6, created_at: ago(24 * 30),
+  therapy_minutes: 120, is_therapist: false, vault: null,
 };
 
 const page: PageContent = {
@@ -53,14 +54,61 @@ const messages: Message[] = [
 ];
 
 const bookings: Booking[] = [
-  { id: 'b1', guest_name: 'Kunle Ogunleye', guest_email: 'kunle@savanna.vc', note: 'Gift boxes for portfolio founders', starts_at: ahead(20), minutes: 30, platform: 'meet' },
+  { id: 'b1', guest_name: 'Kunle Ogunleye', guest_email: 'kunle@savanna.vc', note: 'Gift boxes for portfolio founders', starts_at: ahead(20), minutes: 30, platform: 'meet', meeting_url: 'https://meet.google.com/tsb-bello-card' },
   { id: 'b2', guest_name: 'Amara Mensah', guest_email: 'amara@mensahfoods.com', note: '', starts_at: ahead(48), minutes: 15, platform: 'zoom' },
 ];
 
 const tasks: Task[] = [
-  { id: 't1', title: 'Send the deck to Kunle', due: day(0), at: '10:00', done: false, created_at: ago(5) },
-  { id: 't2', title: 'Reply to 2 emails from your page', due: day(0), at: '16:00', done: false, created_at: ago(5) },
-  { id: 't3', title: 'Morning pages', due: day(0), at: '07:00', done: true, created_at: ago(5) },
+  { id: 't1', title: 'Send the deck to Kunle', due: day(0), at: '10:00', done: false, remind_at: null, private: false, repeat: '', created_at: ago(5) },
+  { id: 't2', title: 'Reply to 2 emails from your page', due: day(0), at: '16:00', done: false, remind_at: null, private: false, repeat: '', created_at: ago(5) },
+  { id: 't3', title: 'Morning pages', due: day(0), at: '07:00', done: true, remind_at: null, private: false, repeat: 'daily', created_at: ago(5) },
+  { id: 't4', title: 'Call the bank about the business account', due: day(1), at: '11:00', done: false, remind_at: null, private: false, repeat: '', created_at: ago(5) },
+  { id: 't5', title: 'Doctor’s appointment', due: day(2), at: '09:30', done: false, remind_at: null, private: true, repeat: '', created_at: ago(5) },
+];
+
+const tsbEvents: TsbEvent[] = [
+  { id: 'e1', token: 'demo', title: 'Founders’ breakfast, Abuja', starts_at: ahead(24 * 9 + 2), place: 'Transcorp Hilton, Maitama', details: 'Breakfast for 20 founders. Bring a card or two.', created_at: ago(48) },
+];
+const rsvps: Rsvp[] = [
+  { id: 'v1', event_id: 'e1', name: 'Ngozi Okafor', email: 'ngozi@lumen.ng', answer: 'yes', created_at: ago(30) },
+  { id: 'v2', event_id: 'e1', name: 'Dayo Eze', email: 'dayo@kolalabs.ng', answer: 'maybe', created_at: ago(20) },
+  { id: 'v3', event_id: 'e1', name: 'Tobi Salami', email: '', answer: 'yes', created_at: ago(6) },
+];
+
+const content: Content[] = [
+  { id: 1, kind: 'lesson', title: 'Pricing your services without flinching', summary: 'Three ways to set a price and say it out loud.', image_url: '', audio_url: '', link: '', partner: '', meta: { minutes: 12, chapters: [{ t: 'Why we under-price', at: 0 }, { t: 'Anchor high', at: 180 }, { t: 'Saying the number', at: 420 }, { t: 'When they push back', at: 600 }] }, created_at: ago(30) },
+  { id: 2, kind: 'lesson', title: 'The two-minute introduction', summary: 'Who you help, how, and one proof.', image_url: '', audio_url: '', link: '', partner: '', meta: { minutes: 8, chapters: [{ t: 'Who you help', at: 0 }, { t: 'The proof', at: 240 }] }, created_at: ago(80) },
+  { id: 3, kind: 'story', title: 'The Supplier', summary: 'A Kano textile trader, a Lagos buyer and a deal that almost went wrong. Eight episodes.', image_url: '', audio_url: '', link: '', partner: '', meta: {}, created_at: ago(60) },
+  { id: 4, kind: 'role', title: 'Head of Partnerships', summary: 'Grow brand partnerships across West Africa.', image_url: '', audio_url: '', link: 'https://tsbcard.ng', partner: '', meta: { org: 'Lumen', place: 'Lagos · Hybrid', type: 'Full time' }, created_at: ago(10) },
+  { id: 5, kind: 'role', title: 'Fractional CFO', summary: 'Two days a week for a Series A company.', image_url: '', audio_url: '', link: 'https://tsbcard.ng', partner: '', meta: { org: 'Kola Labs', place: 'Abuja', type: 'Part time' }, created_at: ago(30) },
+  { id: 6, kind: 'ad', title: 'Business accounts that open in a day', summary: 'Open a business account from your phone, with a relationship manager in Abuja.', image_url: '', audio_url: '', link: 'https://tsbcard.ng', partner: 'Partner bank', meta: { why: 'You’re on TSB Pro. Pro shows up to two labelled partner messages in Business news. Premium has none.' }, created_at: ago(5) },
+];
+const episodes = [1, 2, 3, 4].map((n) => ({ id: 30 + n, story_id: 3, n, title: ['The order', 'Silence from Kano', 'The second invoice', 'Market day'][n - 1], body: [
+  'The order came in on a Tuesday: four hundred metres of indigo adire, due in three weeks. Halima read it twice before she called her cousin.',
+  'For nine days, nothing. Then a voice note at 2am: the dye house had lost power and the cloth was still white.',
+  'The second invoice was higher than the first, and the Lagos buyer had already paid a deposit.',
+  'Halima took the night bus to Kano with a cooler of zobo and a plan.',
+][n - 1] }));
+
+const moods: Mood[] = [3, 4, 2, 4, 5, 3, 4].map((score, i) => ({ day: day(i - 6), score }));
+const envelopes: Envelope[] = [
+  { id: 'n1', name: 'Transport', budget: 60000, spent: 41000 },
+  { id: 'n2', name: 'Eating out', budget: 40000, spent: 46500 },
+  { id: 'n3', name: 'Data and airtime', budget: 15000, spent: 6000 },
+];
+const goals: Goal[] = [{ id: 'g1', name: 'New laptop', target: 1200000, saved: 450000 }];
+const bills: Bill[] = [
+  { id: 'l1', name: 'Office rent', amount: 250000, due_day: 28, paid_month: '' },
+  { id: 'l2', name: 'Internet', amount: 25000, due_day: 5, paid_month: day(0).slice(0, 7) },
+];
+const therapists: Therapist[] = [
+  { id: 'th1', name: 'Dr Funmi Adebayo', credentials: 'Clinical psychologist · MDCN registered', bio: 'Stress, burnout and work-life decisions for founders and leaders.', slots: [{ day: 2, start: '18:00' }, { day: 4, start: '18:00' }, { day: 6, start: '10:00' }] },
+  { id: 'th2', name: 'Ibrahim Musa, MSc', credentials: 'Counselling psychologist', bio: 'Anxiety, relationships and grief. English and Hausa.', slots: [{ day: 1, start: '19:00' }, { day: 3, start: '19:00' }] },
+];
+const sessions: TherapySession[] = [{ id: 's1', client: DEMO_ID, therapist: 'th1', starts_at: ago(24 * 6), minutes: 50, status: 'booked' }];
+const therapyMessages = [
+  { id: 1, session_id: 's1', sender: 'th1', body: 'Good evening. How has the week been since we last spoke?', created_at: ago(24 * 6) },
+  { id: 2, session_id: 's1', sender: DEMO_ID, body: 'Busy. Better at switching off after 8pm, though.', created_at: ago(24 * 6 - 0.1) },
 ];
 
 const districts = ['Wuse II, Abuja', 'Wuse II, Abuja', 'Garki, Abuja', 'Maitama, Abuja', 'Victoria Island, Lagos', 'Ikeja, Lagos', 'GRA, Port Harcourt'];
@@ -117,4 +165,6 @@ export const demoStore: Record<string, Record<string, unknown>[]> = {
   profiles: [profile], pages: [{ owner: DEMO_ID, content: page }], contacts, messages, bookings, tasks,
   notifications, coins, page_events: events, my_packs: packs, community_posts: posts, community_replies: replies,
   saved_posts: [], shares: [], reports: [], posts: [], replies: [],
+  events: tsbEvents, rsvps, content, episodes, unlocks: [], moods, journal: [], envelopes, goals, bills,
+  therapists, therapy_sessions: sessions, therapy_messages: therapyMessages, connections: [], push_subs: [],
 } as unknown as Record<string, Record<string, unknown>[]>;

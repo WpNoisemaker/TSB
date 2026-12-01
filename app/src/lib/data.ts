@@ -80,8 +80,9 @@ export const db = {
 
   async upsert(table: string, row: Row) {
     if (DEMO) {
-      const key = 'owner' in row ? 'owner' : 'id';
-      const found = (demoStore[table] || []).find((r) => r[key] === row[key]);
+      const keys = ({ moods: ['owner', 'day'], push_subs: ['endpoint'] } as Record<string, string[]>)[table] || ['owner' in row ? 'owner' : 'id'];
+      row = { owner: DEMO_ID, ...row };
+      const found = (demoStore[table] || []).find((r) => keys.every((k) => r[k] === row[k]));
       if (found) Object.assign(found, row); else (demoStore[table] ||= []).push(row);
       return;
     }
@@ -100,8 +101,19 @@ export const db = {
     if (error) throw new Error(friendly(error.message));
   },
 
-  async rpc<T>(fn: string): Promise<T> {
+  async rpc<T>(fn: string, args?: Row): Promise<T> {
     if (DEMO) {
+      if (fn === 'read_episode') {
+        const ep = demoStore.episodes.find((e) => e.id === args?.ep) as { id: number; n: number; body: string } | undefined;
+        if (!ep) throw new Error('Episode not found');
+        if (ep.n > 2 && !demoStore.unlocks.some((u) => u.episode_id === ep.id)) {
+          const bal = demoStore.coins.reduce((s, c) => s + Number(c.amount), 0);
+          if (bal < 20) throw new Error('You need 20 coins to unlock this episode');
+          demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -20, reason: 'Story episode', created_at: new Date().toISOString() });
+          demoStore.unlocks.push({ owner: DEMO_ID, episode_id: ep.id });
+        }
+        return ep.body as T;
+      }
       if (fn === 'claim_daily') {
         const me = demoStore.profiles[0] as { last_claim: string; tier: string; streak: number };
         const today = new Date().toISOString().slice(0, 10);
@@ -113,7 +125,7 @@ export const db = {
       }
       return null as T;
     }
-    const { data, error } = await sb!.rpc(fn);
+    const { data, error } = await sb!.rpc(fn, args);
     if (error) throw new Error(friendly(error.message));
     return data as T;
   },
@@ -147,6 +159,10 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
     return { email: 'bello.habeeb@gmail.com', token_hash: 'demo', first: true };
   }
   if (path === 'me' && b.a === 'order') return { url: `${WP_URL}/order/?demo=1`, order: 'demo' };
+  if (path === 'coins?a=bundles') return { on: false, bundles: [{ id: 'b1', coins: 200, naira: 1000 }, { id: 'b2', coins: 1100, naira: 5000, popular: true }, { id: 'b3', coins: 2400, naira: 10000 }, { id: 'b4', coins: 5000, naira: 20000 }] };
+  if (path.startsWith('coins')) throw new Error('Demo: payment opens Paystack once the app is live.');
+  if (path.startsWith('google')) throw new Error('Demo: Google opens once the app is live.');
+  if (path === 'me' && b.a === 'event-message') return { sent: demoStore.rsvps.filter((r) => r.event_id === b.event && r.answer !== 'no' && r.email).length };
   if (path === 'me' && b.a === 'exchange') return { name: 'Tobi Salami', role: 'Board advisor', tier: 'pro' };
   if (path.startsWith('mail')) {
     if (b.a === 'send' || path.includes('send')) demoStore.messages.unshift({ id: uid(), owner: DEMO_ID, direction: 'out', from_name: 'Bello Habeeb Adeshina', from_email: 'bello@tsbcard.ng', to_email: b.to, subject: b.subject, body: b.body, source: 'mail', contact_id: b.contact_id || null, read_at: new Date().toISOString(), created_at: new Date().toISOString() });

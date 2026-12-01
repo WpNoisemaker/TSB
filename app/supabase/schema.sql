@@ -338,3 +338,250 @@ drop policy if exists "own photos" on storage.objects;
 create policy "own photos" on storage.objects for all to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- =====================================================================
+-- Part 2: planner, events, Discover content, wallet, private space,
+-- money, therapy, push and connected accounts. Safe to run again.
+-- =====================================================================
+
+-- Planner: reminders snooze 10 or 15 minutes only; private reminders never show their text in notifications.
+alter table tasks add column if not exists remind_at timestamptz;
+alter table tasks add column if not exists private boolean not null default false;
+alter table tasks add column if not exists repeat text not null default '' check (repeat in ('', 'daily', 'weekdays', 'weekly'));
+alter table bookings add column if not exists meeting_url text not null default '';
+alter table profiles add column if not exists therapy_minutes int not null default 0;  -- monthly time bank, set by TSB
+alter table profiles add column if not exists is_therapist boolean not null default false;
+alter table profiles add column if not exists vault jsonb;  -- private space: {salt, check} for the passcode; never the passcode
+
+-- Events: invites, RSVPs and the guest list. Guests answer on app.tsbcard.ng/e/<token>.
+create table if not exists events (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  token text not null unique default replace(gen_random_uuid()::text, '-', ''),
+  title text not null check (char_length(title) between 2 and 120),
+  starts_at timestamptz not null,
+  place text not null default '',
+  details text not null default '',
+  created_at timestamptz not null default now()
+);
+create table if not exists rsvps (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references events on delete cascade,
+  owner uuid not null references profiles on delete cascade,  -- the host, for RLS
+  name text not null,
+  email text not null default '',
+  answer text not null check (answer in ('yes', 'no', 'maybe')),
+  created_at timestamptz not null default now()
+);
+
+-- Discover content, added by TSB in the Supabase table editor.
+-- kind: lesson (audio_url, meta.chapters [{t, at}]), story (episodes below), role (meta {org, place, type}), ad (partner, link; shown to Pro only)
+create table if not exists content (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('lesson', 'story', 'role', 'ad')),
+  title text not null,
+  summary text not null default '',
+  image_url text not null default '',
+  audio_url text not null default '',
+  link text not null default '',
+  partner text not null default '',
+  meta jsonb not null default '{}',
+  published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table if not exists episodes (
+  id bigint generated always as identity primary key,
+  story_id bigint not null references content on delete cascade,
+  n int not null,
+  title text not null,
+  body text not null,
+  unique (story_id, n)
+);
+create table if not exists unlocks (
+  owner uuid not null references profiles on delete cascade,
+  episode_id bigint not null references episodes on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, episode_id)
+);
+
+-- Buying coins with Paystack. Written by the server only.
+create table if not exists coin_orders (
+  reference text primary key,
+  owner uuid not null references profiles on delete cascade,
+  coins int not null,
+  amount int not null,  -- kobo
+  status text not null default 'pending' check (status in ('pending', 'paid')),
+  created_at timestamptz not null default now()
+);
+
+-- Private space. Journal entries are encrypted on the phone with the owner's passcode.
+create table if not exists moods (
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  day date not null,
+  score int not null check (score between 1 and 5),
+  primary key (owner, day)
+);
+create table if not exists journal (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  iv text not null,
+  body text not null,  -- AES-GCM ciphertext, base64
+  created_at timestamptz not null default now()
+);
+
+-- Money: monthly envelopes, savings goals, bill reminders. Amounts in naira.
+create table if not exists envelopes (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  name text not null, budget int not null default 0, spent int not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists goals (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  name text not null, target int not null, saved int not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists bills (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  name text not null, amount int not null default 0, due_day int not null check (due_day between 1 and 31),
+  paid_month text not null default '',  -- 'YYYY-MM' of the last month marked paid
+  created_at timestamptz not null default now()
+);
+
+-- Therapy with licensed psychologists. Therapists are profiles with is_therapist (set by TSB).
+create table if not exists therapists (
+  id uuid primary key references profiles on delete cascade,
+  name text not null, credentials text not null default '', bio text not null default '',
+  slots jsonb not null default '[]',  -- weekly: [{day 1-7, start 'HH:MM'}], Lagos time
+  active boolean not null default true
+);
+create table if not exists therapy_sessions (
+  id uuid primary key default gen_random_uuid(),
+  client uuid not null references profiles on delete cascade default auth.uid(),
+  therapist uuid not null references therapists on delete cascade,
+  starts_at timestamptz not null,
+  minutes int not null default 50 check (minutes between 20 and 90),
+  status text not null default 'booked' check (status in ('booked', 'cancelled')),
+  created_at timestamptz not null default now(),
+  unique (therapist, starts_at)
+);
+create table if not exists therapy_messages (
+  id bigint generated always as identity primary key,
+  session_id uuid not null references therapy_sessions on delete cascade,
+  sender uuid not null references profiles on delete cascade default auth.uid(),
+  body text not null check (char_length(body) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+
+-- Web push and connected accounts.
+create table if not exists push_subs (
+  endpoint text primary key,
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  keys jsonb not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists connections (
+  owner uuid not null references profiles on delete cascade,
+  provider text not null check (provider in ('google')),
+  email text not null default '',
+  token_enc text not null,  -- refresh token, encrypted by the server
+  created_at timestamptz not null default now(),
+  primary key (owner, provider)
+);
+
+alter table events enable row level security;
+alter table rsvps enable row level security;
+alter table content enable row level security;
+alter table episodes enable row level security;
+alter table unlocks enable row level security;
+alter table coin_orders enable row level security;
+alter table moods enable row level security;
+alter table journal enable row level security;
+alter table envelopes enable row level security;
+alter table goals enable row level security;
+alter table bills enable row level security;
+alter table therapists enable row level security;
+alter table therapy_sessions enable row level security;
+alter table therapy_messages enable row level security;
+alter table push_subs enable row level security;
+alter table connections enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['events','moods','journal','envelopes','goals','bills','push_subs'] loop
+    execute format('drop policy if exists own on %I', t);
+    execute format('create policy own on %I for all using (owner = auth.uid()) with check (owner = auth.uid())', t);
+  end loop;
+  foreach t in array array['rsvps','unlocks','coin_orders','connections'] loop
+    execute format('drop policy if exists own_read on %I', t);
+    execute format('create policy own_read on %I for select using (owner = auth.uid())', t);
+  end loop;
+end $$;
+revoke select on connections from authenticated;
+grant select (owner, provider, email, created_at) on connections to authenticated;
+drop policy if exists host_delete on rsvps;
+create policy host_delete on rsvps for delete using (owner = auth.uid());
+
+-- Content: any signed-in cardholder reads what's published. Episode text is read through read_episode().
+drop policy if exists members_read on content;
+create policy members_read on content for select to authenticated using (published);
+drop policy if exists members_read on episodes;
+create policy members_read on episodes for select to authenticated using (true);
+revoke select on episodes from authenticated;
+grant select (id, story_id, n, title) on episodes to authenticated;
+
+-- Episodes 1 and 2 are free; the rest cost 20 coins each, unlocked for good.
+create or replace function read_episode(ep bigint) returns text language plpgsql security definer set search_path = public as $$
+declare e episodes; bal int;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  select * into e from episodes where id = ep;
+  if e.id is null then raise exception 'Episode not found'; end if;
+  if e.n > 2 and not exists (select 1 from unlocks where owner = auth.uid() and episode_id = ep) then
+    perform 1 from profiles where id = auth.uid() for update;
+    select coalesce(sum(amount), 0) into bal from coins where owner = auth.uid();
+    if bal < 20 then raise exception 'You need 20 coins to unlock this episode'; end if;
+    insert into coins (owner, amount, reason) values (auth.uid(), -20, 'Story episode');
+    insert into unlocks (owner, episode_id) values (auth.uid(), ep);
+  end if;
+  return e.body;
+end $$;
+grant execute on function read_episode(bigint) to authenticated;
+
+-- Therapy: clients see their own sessions, therapists see theirs. Chat only while the session runs; after that it's archived (read only).
+drop policy if exists members_read on therapists;
+create policy members_read on therapists for select to authenticated using (active);
+drop policy if exists mine on therapy_sessions;
+create policy mine on therapy_sessions for select using (client = auth.uid() or therapist = auth.uid());
+drop policy if exists book on therapy_sessions;
+create policy book on therapy_sessions for insert with check (client = auth.uid() and starts_at > now());
+drop policy if exists cancel on therapy_sessions;
+create policy cancel on therapy_sessions for update using (client = auth.uid() or therapist = auth.uid());
+revoke update on therapy_sessions from authenticated;
+grant update (status) on therapy_sessions to authenticated;
+drop policy if exists mine on therapy_messages;
+create policy mine on therapy_messages for select using (exists (select 1 from therapy_sessions s where s.id = session_id and (s.client = auth.uid() or s.therapist = auth.uid())));
+drop policy if exists live on therapy_messages;
+create policy live on therapy_messages for insert with check (sender = auth.uid() and exists (
+  select 1 from therapy_sessions s where s.id = session_id and s.status = 'booked' and (s.client = auth.uid() or s.therapist = auth.uid())
+    and now() between s.starts_at - interval '5 minutes' and s.starts_at + make_interval(mins => s.minutes)));
+
+-- Booking a session spends the monthly time bank.
+create or replace function therapy_bank() returns trigger language plpgsql security definer set search_path = public as $$
+declare used int; allowed int;
+begin
+  select therapy_minutes into allowed from profiles where id = new.client;
+  select coalesce(sum(minutes), 0) into used from therapy_sessions
+    where client = new.client and status = 'booked' and date_trunc('month', starts_at) = date_trunc('month', new.starts_at);
+  if used + new.minutes > allowed then raise exception 'Not enough therapy time left this month'; end if;
+  return new;
+end $$;
+drop trigger if exists therapy_bank on therapy_sessions;
+create trigger therapy_bank before insert on therapy_sessions for each row execute function therapy_bank();
+
+grant update (vault) on profiles to authenticated;
+
+-- Public photo bucket rules above also cover lesson and story images uploaded by TSB.

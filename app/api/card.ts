@@ -4,6 +4,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { db, env, handle, HttpError, tokenHash, district, throttle, clean, isEmail, phoneE164, notify } from '../server/lib.js';
 import { renderPage, notFound, vcard, type Owner, type PageContent } from '../server/page.js';
 import { send, ics } from '../server/mail.js';
+import { busy as googleBusy, createEvent } from '../server/google.js';
 
 const LAGOS = 60; // minutes ahead of UTC, no daylight saving
 
@@ -118,7 +119,10 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
     if (!free) throw new HttpError(409, 'That time was just taken. Please pick another.');
     const { data: bk } = await db().from('bookings').insert({ owner: l.owner.id, guest_name: name, guest_email: email, note, starts_at: start.toISOString(), minutes, platform }).select('id').single();
     const contact = await findOrAddContact(l, name, email, req);
-    const link = platform === 'zoom' ? l.owner.zoom_link : l.owner.meet_link;
+    // With Google connected, the meeting goes in their calendar with its own Meet link.
+    const meetLink = await createEvent(l.owner.id, { start, minutes, title: `${l.owner.name.split(' ')[0]} and ${name.split(' ')[0]}`, description: note, guest: email, meet: platform === 'meet' }).catch(() => '');
+    const link = meetLink || (platform === 'zoom' ? l.owner.zoom_link : l.owner.meet_link);
+    if (link) await db().from('bookings').update({ meeting_url: link }).eq('id', bk!.id);
     const when = lagosLabel(start);
     await db().from('messages').insert({ owner: l.owner.id, contact_id: contact, direction: 'in', from_name: name, from_email: email, subject: `Booked: ${when}`, body: `${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.${note ? `\n\n${note}` : ''}`, source: 'booking' });
     await event(l, 'meeting_booked', req);
@@ -156,7 +160,8 @@ async function slots(l: Loaded, minutes: number) {
   if (!(minutes > 0 && minutes <= 120)) minutes = 30;
   const now = Date.now();
   const { data: taken } = await db().from('bookings').select('starts_at, minutes').eq('owner', l.owner.id).gte('starts_at', new Date(now - 864e5).toISOString());
-  const busy = (taken || []).map((t) => [new Date(t.starts_at).getTime(), new Date(t.starts_at).getTime() + t.minutes * 60000]);
+  const busy = (taken || []).map((t) => [new Date(t.starts_at).getTime(), new Date(t.starts_at).getTime() + t.minutes * 60000])
+    .concat(await googleBusy(l.owner.id, new Date(now), new Date(now + 11 * 864e5)));
   const toMin = (s: string) => { const [a, b] = s.split(':').map(Number); return a * 60 + (b || 0); };
   const out: { label: string; slots: { time: string; at: string; free: boolean }[] }[] = [];
   const step = Math.max(15, Math.min(minutes, 30));

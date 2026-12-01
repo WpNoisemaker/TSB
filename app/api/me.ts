@@ -1,7 +1,8 @@
 // Signed-in actions that need the server: order more / upgrade (hand-off to tsbcard.ng checkout),
 // approve a website sign-in (scan-to-sign-in), and exchange cards with another cardholder.
 import type { VercelRequest } from '@vercel/node';
-import { db, handle, HttpError, user, callWp, tokenHash, notify } from '../server/lib.js';
+import { db, handle, HttpError, user, callWp, tokenHash, notify, clean } from '../server/lib.js';
+import { send } from '../server/mail.js';
 
 export default handle(async (req: VercelRequest) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -15,6 +16,19 @@ export default handle(async (req: VercelRequest) => {
     if (kind === 'upgrade' && pack.tier === 'premium') throw new HttpError(400, 'You’re already on Premium.');
     const r = await callWp('handoff', { kind, order: pack.woo_order, email: u.email });
     return { url: r.pay_url, order: r.order };
+  }
+
+  if (b.a === 'event-message') {
+    // Message everyone who answered yes or maybe. Each guest gets their own email; replies come back to the host.
+    const { data: ev } = await db().from('events').select('id, title').eq('id', b.event).eq('owner', u.id).single();
+    if (!ev) throw new HttpError(404, 'Event not found.');
+    const text = clean(b.text, 3000);
+    if (!text) throw new HttpError(400, 'Write a message first.');
+    const { data: me } = await db().from('profiles').select('name, email_handle').eq('id', u.id).single();
+    const { data: guests } = await db().from('rsvps').select('email').eq('event_id', ev.id).neq('answer', 'no').neq('email', '');
+    const to = [...new Set((guests || []).map((g) => g.email.toLowerCase()))];
+    await Promise.all(to.map((addr) => send({ to: addr, replyTo: u.email, subject: `${ev.title}: a note from ${me?.name || 'your host'}`, text })));
+    return { sent: to.length };
   }
 
   if (b.a === 'web-signin') {
