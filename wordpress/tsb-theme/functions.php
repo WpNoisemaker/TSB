@@ -19,17 +19,18 @@ add_action(
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		$v = wp_get_theme()->get( 'Version' );
+		// Cache busting: each file's version is its last-modified time, so a re-upload is picked up at once.
+		$v = fn( string $f ) => (string) filemtime( get_theme_file_path( $f ) );
 		wp_enqueue_style( 'tsb-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Hanken+Grotesk:wght@800;900&display=swap', array(), null );
 		$kit = tsb_opt( 'adobe_kit' );
 		if ( $kit ) {
 			wp_enqueue_style( 'tsb-halyard', 'https://use.typekit.net/' . rawurlencode( $kit ) . '.css', array(), null );
 		}
-		wp_enqueue_style( 'tsb', get_theme_file_uri( 'assets/css/main.css' ), array(), $v );
-		wp_enqueue_script( 'tsb', get_theme_file_uri( 'assets/js/main.js' ), array(), $v, array( 'strategy' => 'defer' ) );
+		wp_enqueue_style( 'tsb', get_theme_file_uri( 'assets/css/main.css' ), array(), $v( 'assets/css/main.css' ) );
+		wp_enqueue_script( 'tsb', get_theme_file_uri( 'assets/js/main.js' ), array(), $v( 'assets/js/main.js' ), array( 'strategy' => 'defer' ) );
 
 		if ( is_page( 'order' ) ) {
-			wp_enqueue_script( 'tsb-order', get_theme_file_uri( 'assets/js/order.js' ), array(), $v, array( 'strategy' => 'defer' ) );
+			wp_enqueue_script( 'tsb-order', get_theme_file_uri( 'assets/js/order.js' ), array(), $v( 'assets/js/order.js' ), array( 'strategy' => 'defer' ) );
 			wp_localize_script(
 				'tsb-order',
 				'TSB_ORDER',
@@ -266,9 +267,9 @@ add_action(
 		if ( has_site_icon() ) {
 			return;
 		}
-		printf( '<link rel="icon" type="image/png" sizes="32x32" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/favicon-32.png' ) ) );
-		printf( '<link rel="icon" type="image/png" sizes="512x512" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/icon-512.png' ) ) );
-		printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/apple-touch-icon.png' ) ) );
+		printf( '<link rel="icon" type="image/png" sizes="32x32" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/favicon-32.png' ) . '?v=' . filemtime( get_theme_file_path( 'assets/img/favicon-32.png' ) ) ) );
+		printf( '<link rel="icon" type="image/png" sizes="512x512" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/icon-512.png' ) . '?v=' . filemtime( get_theme_file_path( 'assets/img/icon-512.png' ) ) ) );
+		printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( get_theme_file_uri( 'assets/img/apple-touch-icon.png' ) . '?v=' . filemtime( get_theme_file_path( 'assets/img/apple-touch-icon.png' ) ) ) );
 	},
 	5
 );

@@ -9,6 +9,17 @@ defined( 'ABSPATH' ) || exit;
 register_activation_hook( TSB_CORE_FILE, 'tsb_setup' );
 add_action( 'activated_plugin', fn( $p ) => 'woocommerce/woocommerce.php' === $p && tsb_setup() );
 
+/** Re-run setup once after each plugin update (uploading a new zip doesn't fire activation). */
+add_action(
+	'admin_init',
+	function () {
+		if ( get_option( 'tsb_setup_version' ) !== TSB_CORE_VERSION ) {
+			tsb_setup();
+			update_option( 'tsb_setup_version', TSB_CORE_VERSION );
+		}
+	}
+);
+
 function tsb_setup(): void {
 	$pages = array(
 		'home'       => array( 'Home', '' ),
@@ -45,6 +56,32 @@ function tsb_setup(): void {
 	$blog = get_page_by_path( 'blog' );
 	if ( $blog && ! get_option( 'page_for_posts' ) ) {
 		update_option( 'page_for_posts', $blog->ID );
+	}
+
+	// Starter posts so the blog isn't empty on day one. Edit or delete them in Posts.
+	if ( ! get_option( 'tsb_starter_posts' ) ) {
+		$hello = get_page_by_path( 'hello-world', OBJECT, 'post' );
+		if ( $hello && 'Hello world!' === $hello->post_title ) {
+			wp_trash_post( $hello->ID );
+		}
+		$starter = array(
+			array( 'Why a card still matters', 'Most business in Nigeria still starts with a handshake. Here is how to make sure your card is the one they keep.', '<p>Most introductions still happen in person: at an event, in a lobby, after a meeting. A card is the one thing that leaves the room with them.</p><h2>What gets lost</h2><p>Paper cards end up in a drawer. Numbers get typed wrong. By next week, nobody remembers which conversation went with which name.</p><h2>What changes with TSB</h2><p>Your TSB card opens your page when someone scans it. They save your details in one tap, email you or book a meeting, and you see that it happened while the conversation is still warm.</p><blockquote>The goal is simple: be the person they remember.</blockquote>' ),
+			array( 'Five follow-ups that win the second meeting', 'The card gets you remembered. The follow-up gets you the work. Five short messages that do the job.', '<p>Most deals are won in the 48 hours after you meet someone. Here are five follow-ups that work, and when to send each one.</p><h2>1. The same-day thank you</h2><p>One line, sent the same evening: where you met and one thing they said. It shows you were listening.</p><h2>2. The useful link</h2><p>Within a week, send something they can use: an article, an introduction, a price they asked about.</p><h2>3. The meeting ask</h2><p>Give two times, not an open question. Your TSB page lets them book straight into your calendar.</p><h2>4. The quiet check-in</h2><p>A month later, a short note with news on your side. No ask.</p><h2>5. The thank-you for a referral</h2><p>When someone sends you work, tell them how it went. It is the best way to get the next one.</p>' ),
+			array( 'Pro or Premium: which TSB card is right for you?', 'Plastic in our design, or metal in your brand. How to choose in two minutes.', '<p>Both cards open your page, both come with the app and your own email address, and you pay once. The difference is how they look and feel in someone’s hand.</p><h2>Choose Pro if</h2><p>You meet a lot of people, want 50 cards in a clean house design, and want an official address at our domain that forwards to your Gmail or Yahoo.</p><h2>Choose Premium if</h2><p>Your brand matters as much as your name. Premium is 25 steel cards designed around your logo and colours, a magnetic case, and email at your own domain. We send you a proof on WhatsApp before anything is printed.</p><p>Still unsure? Message us on WhatsApp and we’ll help you pick.</p>' ),
+		);
+		foreach ( array_reverse( $starter ) as $i => $post ) {
+			wp_insert_post(
+				array(
+					'post_type'    => 'post',
+					'post_status'  => 'publish',
+					'post_title'   => $post[0],
+					'post_excerpt' => $post[1],
+					'post_content' => $post[2],
+					'post_date'    => gmdate( 'Y-m-d H:i:s', time() - ( 2 - $i ) * 3 * DAY_IN_SECONDS ),
+				)
+			);
+		}
+		update_option( 'tsb_starter_posts', 1 );
 	}
 
 	if ( class_exists( 'WC_Product_Simple' ) ) {

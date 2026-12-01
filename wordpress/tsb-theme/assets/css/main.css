@@ -109,13 +109,15 @@ ol, ul { padding: 0; list-style: none; }
 .prose h2 { font: 700 28px/1.15 var(--head); letter-spacing: -.03em; margin: 1.4em 0 .5em; }
 
 /* ---------- Hero ---------- */
-/* One section: copy and the card stage share the same contained grid and padding. */
-.hero { padding: 28px 0 56px; }
-.hero__in { max-width: var(--max); margin: 0 auto; padding: 0 var(--gut); display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; align-items: center; }
+/* Text and cards sit in the same container as the header and sections; the dark panel bleeds to the right edge. */
+.hero { overflow: hidden; border-bottom: 1px solid var(--line); }
+.hero__in { max-width: var(--max); margin: 0 auto; padding: 0 var(--gut); display: grid; grid-template-columns: minmax(0, 1fr); }
+.hero__copy { padding: 36px 0 40px; }
 .hero__copy .display { margin: 18px 0 22px; font-size: clamp(48px, 13vw, 92px); }
 .hero__copy .lede { max-width: 34em; }
 .hero__cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 14px; }
-.hero__stage { background: radial-gradient(120% 80% at 70% 0%, #26231E 0%, var(--obsidian) 60%); border-radius: 18px; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 32px 20px 22px; overflow: hidden; }
+.hero__stage { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 36px 0 24px; }
+.hero__stage::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(-1 * var(--gut)); right: calc(-1 * var(--gut)); background: radial-gradient(120% 80% at 70% 0%, #26231E 0%, var(--obsidian) 60%); }
 .hero__cards { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1 / .92; }
 .hero__cards .flip { position: absolute; }
 .hero__c1 { width: 64%; left: 4%; top: 4%; transform: rotate(-9deg); --d: 0s; z-index: 1; }
@@ -123,10 +125,11 @@ ol, ul { padding: 0; list-style: none; }
 .hero__c3 { width: 64%; left: 18%; bottom: 3%; transform: rotate(3deg); --d: 6.6s; z-index: 3; }
 .hero__cap { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); text-align: center; line-height: 1.7; }
 @media (min-width: 900px) {
-  .hero { padding: 56px 0 24px; }
-  .hero__in { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; }
-  .hero__copy .display { font-size: clamp(52px, 6.2vw, 92px); }
-  .hero__stage { min-height: 560px; padding: 40px 28px 24px; border-radius: 22px; }
+  .hero__in { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: 640px; }
+  .hero__copy { padding: 72px 48px 64px 0; display: flex; flex-direction: column; justify-content: center; }
+  .hero__copy .display { font-size: clamp(52px, 5.4vw, 80px); }
+  .hero__stage { padding: 56px 0 28px 40px; }
+  .hero__stage::before { left: 0; right: calc(-1 * (var(--gut) + max(0px, (100vw - var(--max)) / 2))); }
 }
 
 /* ---------- Card (CSS-drawn, CR80 85.6 × 54 mm) ---------- */
