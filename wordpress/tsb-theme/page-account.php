@@ -31,6 +31,10 @@ if ( ! is_user_logged_in() || ! function_exists( 'tsb_user_orders' ) ) :
 				<button class="btn btn--text btn--block" type="button" data-again>Use a different number or email</button>
 			</div>
 			<p class="form-error" role="alert" hidden></p>
+			<div class="acct__qr" data-qr hidden>
+				<img alt="Sign-in code for the TSB app" width="112" height="112">
+				<p class="small"><strong>Or sign in with the app.</strong> Open the TSB app, go to Me → Sign in on tsbcard.ng and scan this code.</p>
+			</div>
 			<p class="small acct__foot">One sign-in for everything. If you’re also an affiliate, switch between your customer and affiliate accounts after you sign in.</p>
 		</form>
 	</section>
@@ -55,6 +59,23 @@ if ( ! is_user_logged_in() || ! function_exists( 'tsb_user_orders' ) ) :
 				btn.disabled = false; err.textContent = r.data.message; err.hidden = false;
 			}
 		} );
+		const qr = f.querySelector( '[data-qr]' ), qrApi = <?php echo wp_json_encode( esc_url_raw( rest_url( 'tsb/v1/qr/' ) ) ); ?>;
+		const qrPost = ( path, body ) => fetch( qrApi + path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( body || {} ) } ).then( r => r.json() );
+		const qrStart = async () => {
+			const n = await qrPost( 'new' ).catch( () => null );
+			if ( ! n || ! n.sid ) return;
+			qr.querySelector( 'img' ).src = n.qr; qr.hidden = false;
+			const until = Date.now() + 290000;
+			const poll = async () => {
+				if ( s1.hidden ) return setTimeout( poll, 3000 );
+				const r = await qrPost( 'status', { sid: n.sid } ).catch( () => ( { state: 'waiting' } ) );
+				if ( 'in' === r.state ) return location.reload();
+				if ( 'waiting' === r.state && Date.now() < until ) return setTimeout( poll, 2500 );
+				qrStart();
+			};
+			setTimeout( poll, 2500 );
+		};
+		qrStart();
 		f.querySelector( '[data-again]' ).addEventListener( 'click', () => { s2.hidden = true; s1.hidden = false; err.hidden = true; f.login.focus(); } );
 	} )();
 	</script>
