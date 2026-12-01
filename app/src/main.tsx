@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import App from './App';
 import './styles.css';
 import './card.css';
@@ -14,14 +14,18 @@ if (kit) {
   document.head.append(l);
 }
 
+// A hosted preview (VITE_PREVIEW=1) keeps routes in memory, for pages that can't own the URL.
+const PREVIEW = !!import.meta.env.VITE_PREVIEW;
+const Router = PREVIEW ? MemoryRouter : BrowserRouter;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
+    <Router>
       <App />
-    </BrowserRouter>
+    </Router>
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !PREVIEW) {
   addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
