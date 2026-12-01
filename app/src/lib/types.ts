@@ -5,7 +5,7 @@ export type Profile = {
   email_handle: string | null; forward_to: string; mailbox: { address: string; host: string; port: number; user: string } | null;
   meet_link: string; zoom_link: string;
   hours: { days: number[]; start: string; end: string; lengths: number[]; platforms: string[] };
-  brand: { bg?: string; fg?: string; accent?: string; font?: string } | null;
+  brand: { bg?: string; fg?: string; accent?: string; page?: string; font?: string } | null; // Premium page brand, see server/page.ts
   pseudonym: string; notify: { visits: 'hourly' | 'daily' | 'off'; emails: boolean; meetings: boolean; briefing: boolean; quiet?: boolean };
   therapy_minutes: number; is_therapist: boolean; vault: { salt: string; iv: string; check: string } | null;
   last_claim: string | null; streak: number; created_at: string;
