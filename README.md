@@ -1,8 +1,9 @@
-# TSB Card website (WordPress)
+# TSB Card
 
-The marketing site and order flow for TSB Card. The app itself is a separate PWA (Vercel + Supabase); this site links to it and never implements it.
+The website (WordPress, tsbcard.ng) and the app (PWA on Vercel + Supabase, app.tsbcard.ng). Setup for the app is in [app/README.md](app/README.md).
 
 ```
+app/                  The app: PWA, card pages, back end
 wordpress/tsb-theme   Hand-built theme, no page builder, no jQuery
 wordpress/tsb-core    Plugin: prices & links in one place, order intake into WooCommerce, page setup
 ```
@@ -19,7 +20,7 @@ Activating **TSB Core** creates the pages (Home, Cards, Email, The app, Order, S
 
 1. Install WooCommerce and the official **Paystack WooCommerce** plugin; add Paystack keys in WooCommerce → Settings → Payments (keys never go in this repo).
 2. Upload `tsb-core` and `tsb-theme`, activate both.
-3. **Settings → TSB Card**: prices, pack sizes, delivery days, web app URL, WhatsApp number, email domain, optional Adobe Fonts kit ID for Halyard Display (falls back to Instrument Sans).
+3. **Settings → TSB Card**: prices, pack sizes, delivery days, web app URL, the app's shared secret, WhatsApp number, email domain, optional Adobe Fonts kit ID for Halyard Display (falls back to Instrument Sans).
 
 ## How it fits together
 
@@ -28,4 +29,5 @@ Activating **TSB Core** creates the pages (Home, Cards, Email, The app, Order, S
 - **Admin**: each order shows the card details, brand files and a "Send proof on WhatsApp" button. Extra statuses: Proof sent → Changes requested → Approved → Printing → Shipped → Delivered.
 - **Email offer**: Pro gets `name@tsbcard.ng` (used in the app, incoming mail forwarded to Gmail/Yahoo, webmail-backed). Premium connects an existing mailbox from any provider and uses `you@theirdomain`. The site only collects the preferred handle; mailbox provisioning belongs to the app/back end.
 - **Referrals**: `?ref=HANDLE` sets a 30-day cookie, saved on the order.
-- Card pages (`/c/…`) and shared stories (`/n/…`) are served by the app back end, not WordPress.
+- Card pages (`/c/…`) and shared stories (`/n/…`) are served by the app; WordPress redirects those paths to app.tsbcard.ng.
+- **App bridge** (`tsb-core/inc/app.php`): paid orders go to the app, which returns the card links and welcome code (kept on the order, with a print CSV). Status changes follow. The app asks for reorder and upgrade orders here, and the account page has *Sign in with the app* (scan a QR code from the app).

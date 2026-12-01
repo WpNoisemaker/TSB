@@ -33,6 +33,9 @@ function tsb_setting_fields(): array {
 			'email_domain'     => array( 'Pro email domain', 'tsbcard.ng' ),
 			'adobe_kit'        => array( 'Adobe Fonts kit ID for Halyard Display (optional)', '' ),
 		),
+		'App connection'               => array(
+			'app_secret'       => array( 'Shared secret (the same value as TSB_SECRET on Vercel)', '' ),
+		),
 	);
 }
 
@@ -89,7 +92,7 @@ function tsb_settings_page(): void {
 				esc_attr( $key ),
 				esc_html( $f[0] ),
 				esc_attr( $o[ $key ] ),
-				is_int( $f[1] ) ? 'number' : 'text'
+				is_int( $f[1] ) ? 'number' : ( str_ends_with( $key, '_secret' ) ? 'password' : 'text' )
 			);
 		}
 		echo '</table>';
