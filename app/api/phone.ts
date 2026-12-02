@@ -1,12 +1,13 @@
 // Premium business line. Two kinds of caller:
 //  • Africa's Talking, posting each step of a phone call: ?a=voice&k=PHONE_WEBHOOK_KEY (form-encoded, answered with XML).
-//  • The signed-in member: POST {a: save | play | callback | analytics | process}.
+//  • The signed-in member: POST {a: plan | renew | save | play | callback | analytics | process}.
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { clean, coinRules, db, env, handle, HttpError, notify, phoneE164, safeEqual, user } from '../server/lib.js';
+import { db, handle, HttpError, notify, phoneE164, safeEqual, user, env } from '../server/lib.js';
 import {
-  dequeue, dial, enqueue, greet, insightsFor, lineFor, phoneEnv, placeCall, processPending, processRecording, RECORDINGS, say, tellOwner, voicemail, xml,
+  dequeue, dial, enqueue, greet, insightsFor, lineFor, linePlan, menu, menuOption, phoneEnv, placeCall, processPending, processRecording, RECORDINGS, say,
+  tellOwner, validSettings, voicemail, xml,
 } from '../server/phone.js';
-import { isOpen, phoneSettings, phoneStats, PHONE_DEFAULTS } from '../src/lib/phone.js';
+import { isOpen, linePaid, phoneSettings, phoneStats } from '../src/lib/phone.js';
 import type { Call, PhoneSettings } from '../src/lib/types.js';
 
 type Form = Record<string, string | undefined>;
@@ -17,8 +18,18 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   const u = await user(req);
   const b = (req.body || {}) as Record<string, unknown>;
-  const { data: line } = await db().from('phone_lines').select('id, number, settings, analytics_until, insights').eq('owner', u.id).maybeSingle();
+  const { data: line } = await db().from('phone_lines').select('id, number, settings, paid_until, suspended, insights').eq('owner', u.id).maybeSingle();
   if (!line) throw new HttpError(404, 'You don’t have a business number yet. TSB assigns one to every Premium member.');
+
+  if (a === 'plan') return { plan: await linePlan(), paid_until: line.paid_until, suspended: line.suspended };
+
+  // Pay for another month in coins. The price comes from the catalog, so the charge happens here, not in the app.
+  if (a === 'renew') {
+    const plan = await linePlan();
+    const { data, error } = await db().rpc('buy_phone_line', { p_owner: u.id, p_coins: plan.coins, p_days: plan.days });
+    if (error) throw new HttpError(400, error.message);
+    return { paid_until: data as string, plan };
+  }
 
   if (a === 'save') {
     const s = validSettings(b.settings, u.id);
@@ -56,8 +67,7 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
   if (a === 'process') return { processed: await processPending(u.id, 3) };
 
   if (a === 'analytics') {
-    const r = await coinRules();
-    const open = !!line.analytics_until && Date.parse(line.analytics_until) > Date.now();
+    const open = linePaid(line);
     const since = new Date(Date.now() - 60 * 864e5).toISOString();
     const [{ data: calls }, { data: contacts }, { data: me }] = await Promise.all([
       db().from('calls').select('*').eq('owner', u.id).gte('started_at', since).order('started_at', { ascending: false }).limit(5000),
@@ -68,42 +78,15 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
     for (const c of contacts || []) { const n = phoneE164(c.phone); if (n) names[n] = c.name; }
     const s = phoneSettings(line.settings);
     const stats = phoneStats((calls || []) as Call[], s, names);
-    const price = { coins: r.phone_analytics_coins, days: r.phone_analytics_days };
-    // Locked: the totals only, so the member sees what they'd get.
-    if (!open) return { open: false, until: line.analytics_until, price, teaser: { total: stats.total, callBack: stats.callBack.length, advice: stats.advice.length } };
+    // Smart Analytics comes with a paid-up line. Locked: the totals only, so the member sees what they'd get.
+    if (!open) return { open: false, until: line.paid_until, teaser: { total: stats.total, callBack: stats.callBack.length, advice: stats.advice.length } };
     const insights = await insightsFor(line.id, line.insights, (calls || []) as Call[], stats, [me?.title, me?.org].filter(Boolean).join(', '))
       .catch((e) => { console.error('insights', e); return line.insights; });
-    return { open: true, until: line.analytics_until, price, stats, insights, ai: phoneEnv().insights };
+    return { open: true, until: line.paid_until, stats, insights, ai: phoneEnv().insights };
   }
 
   throw new HttpError(400, 'Unknown action');
 });
-
-/** Member settings, checked: Nigerian forwarding numbers only (no premium or foreign numbers on TSB's bill), audio from their own uploads. */
-function validSettings(raw: unknown, owner: string): PhoneSettings {
-  const x = (raw || {}) as Partial<PhoneSettings>;
-  const forward = [...new Set((Array.isArray(x.forward) ? x.forward : []).map((n) => phoneE164(String(n))).filter(Boolean))];
-  if ((Array.isArray(x.forward) ? x.forward.filter((n) => String(n).trim()) : []).length !== forward.length) throw new HttpError(400, 'Forwarding numbers must be Nigerian mobile numbers, like 0803 123 4567.');
-  if (forward.length > 3) throw new HttpError(400, 'Up to 3 forwarding numbers.');
-  const own = `${env.supabaseUrl}/storage/v1/object/public/photos/${owner}/`;
-  const audio = (u: unknown) => { const s = clean(u, 500); if (s && !s.startsWith(own)) throw new HttpError(400, 'Upload the audio from the app.'); return s; };
-  const hm = (v: unknown, d: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : d);
-  const days = [...new Set((x.hours?.days || []).map(Number).filter((d) => d >= 0 && d <= 6))].sort();
-  const hours = { days, start: hm(x.hours?.start, '09:00'), end: hm(x.hours?.end, '17:00') };
-  if (hours.end <= hours.start) throw new HttpError(400, 'Closing time must be after opening time.');
-  return {
-    greeting: clean(x.greeting, 400) || PHONE_DEFAULTS.greeting,
-    greeting_audio: audio(x.greeting_audio),
-    hours,
-    closed_message: clean(x.closed_message, 400) || PHONE_DEFAULTS.closed_message,
-    forward,
-    ring: x.ring === 'together' ? 'together' : 'order',
-    record: x.record !== false,
-    voicemail: x.voicemail !== false,
-    queue: x.queue !== false,
-    hold_music: audio(x.hold_music),
-  };
-}
 
 // ---------- Africa's Talking callbacks ----------
 async function voice(req: VercelRequest, res: VercelResponse) {
@@ -120,6 +103,19 @@ async function voice(req: VercelRequest, res: VercelResponse) {
     return out(xml(say('Thank you. We will get back to you soon. Goodbye.')));
   }
 
+  // A key pressed in the caller menu.
+  if (req.query.step === 'menu') {
+    const line = await lineFor(String(f.destinationNumber || ''));
+    if (!line) return out(xml('<Reject/>'));
+    const s = line.s;
+    const o = menuOption(s, String(f.dtmfDigits || '').slice(0, 1));
+    if (!o) return out(xml(say('Sorry, that is not one of the options.'), menu(s), ...steps(s, 'dial')));
+    await db().from('calls').update({ menu_choice: o.label, route: o.action === 'voicemail' ? 'voicemail' : o.action === 'ring' ? 'dial' : 'agent' }).eq('session_id', sessionId);
+    if (o.action === 'voicemail') return out(xml(voicemail()));
+    if (o.action === 'info') return out(xml(say(o.text), menu(s), say('Thank you for calling. Goodbye.')));
+    return out(xml(dial(o.forward.length ? o.forward : s.forward, s), ...(s.voicemail ? [say('Sorry we missed you.'), voicemail()] : [])));
+  }
+
   // Call back: the member has picked up; now ring the customer from the business number.
   if (String(f.direction).toLowerCase() === 'outbound') {
     const { data: c } = await db().from('calls').select('caller, line_id').eq('session_id', sessionId).maybeSingle();
@@ -134,7 +130,7 @@ async function voice(req: VercelRequest, res: VercelResponse) {
   const s = line.s;
 
   // The member (or their team) calling their own line from a forwarding phone picks up the next caller on hold.
-  if (s.forward.includes(caller)) {
+  if (s.forward.includes(caller) || s.menu.options.some((o) => o.forward.includes(caller))) {
     const { data: waiting } = await db().from('calls').select('id, started_at').eq('line_id', line.id).eq('route', 'queue').eq('status', 'live').order('started_at').limit(1);
     if (!waiting?.length) return out(xml(say('Nobody is waiting on your line. Goodbye.')));
     await db().from('calls').update({ status: 'answered', answered_by: caller, wait_seconds: Math.round((Date.now() - Date.parse(waiting[0].started_at)) / 1000) }).eq('id', waiting[0].id);
@@ -148,13 +144,20 @@ async function voice(req: VercelRequest, res: VercelResponse) {
   await db().from('calls').upsert({ session_id: sessionId, owner: line.owner, line_id: line.id, direction: 'in', caller, route, status: 'live', outside_hours: !open }, { onConflict: 'session_id', ignoreDuplicates: true });
 
   if (route === 'closed') return out(xml(say(s.closed_message), ...(s.voicemail ? [voicemail()] : [])));
-  if (route === 'voicemail') return out(xml(greet(s), ...(s.voicemail ? [voicemail()] : [say('Please call again later. Goodbye.')])));
   if (route === 'queue') {
     await notify(line.owner, 'phone', `Someone is on hold on your business line. Call ${line.number} from your phone to pick up.`, '/me/phone').catch(() => {});
-    return out(xml(greet(s), say('All our lines are busy. Please stay on the line and we will be with you shortly.'), enqueue(line.id, s)));
+    return out(xml(greet(s), ...steps(s, 'queue', line.id)));
   }
+  // The menu first, when there is one; no key pressed falls through to the normal route.
+  return out(xml(greet(s), ...(s.menu.on && s.menu.options.length ? [menu(s)] : []), ...steps(s, route, line.id)));
+}
+
+/** What happens after the greeting (and the menu, when nobody presses a key). */
+function steps(s: PhoneSettings, route: string, queue = ''): string[] {
+  if (route === 'queue') return [say('All our lines are busy. Please stay on the line and we will be with you shortly.'), enqueue(queue, s)];
+  if (route === 'voicemail' || !s.forward.length) return s.voicemail ? [voicemail()] : [say('Please call again later. Goodbye.')];
   // Ring the member's phones; if nobody answers, take a message.
-  return out(xml(greet(s), dial(s.forward, s), ...(s.voicemail ? [say('Sorry we missed you.'), voicemail()] : [])));
+  return [dial(s.forward, s), ...(s.voicemail ? [say('Sorry we missed you.'), voicemail()] : [])];
 }
 
 /** The last notification of a call: duration, cost, who answered, and the recording. */

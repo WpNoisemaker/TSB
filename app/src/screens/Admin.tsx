@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { auth, server, DEMO } from '../lib/data';
 import { ago, naira } from '../lib/format';
+import type { PhonePlan, PhoneSettings } from '../lib/types';
+import { LineSettingsForm } from './Phone';
 import { Empty, ErrorNote, Field, GoldCoin, Icon, Seg, Sheet, Skeleton, Switch, useAction, useLoad, useToast } from '../ui/kit';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -433,9 +435,13 @@ function PhoneNumbers({ toast }: Toast) {
   const [label, setLabel] = useState('');
   const [assign, setAssign] = useState<Row | null>(null);
   const [who, setWho] = useState<Row | null>(null);
+  const [edit, setEdit] = useState<Row | null>(null);
+  const [days, setDays] = useState<Row | null>(null);
+  const [n, setN] = useState('30');
   const { busy, err, run } = useAction();
-  const r = useCoinRules('premium');
   const k = data?.keys;
+  const plan = data?.plan as PhonePlan | undefined;
+  const state = (l: Row) => l.suspended ? 'Suspended' : !l.paid_until || Date.parse(l.paid_until) <= Date.now() ? 'Not paid, calls are refused' : `Paid until ${when(l.paid_until)}`;
   const free = (data?.lines || []).filter((l: Row) => !l.owner).length;
   return (
     <>
@@ -461,7 +467,7 @@ function PhoneNumbers({ toast }: Toast) {
         <button className="btn btn--fill" style={{ marginTop: 14 }} disabled={busy || !nums.trim()} onClick={() => run(async () => {
           const x = await api('phone-add', { numbers: nums, label }); toast(`Added ${x.added} ${x.added === 1 ? 'number' : 'numbers'}.`); setNums(''); await reload();
         })}>Add to the pool</button>
-        {err && !assign && <p className="err" role="alert">{err}</p>}
+        {err && !assign && !days && <p className="err" role="alert">{err}</p>}
       </div>
 
       {error && <ErrorNote error={error} retry={reload} />}
@@ -476,12 +482,19 @@ function PhoneNumbers({ toast }: Toast) {
                   <span style={{ flex: 1, minWidth: 220 }}>
                     <b>{localNo(l.number)}</b>{l.label && <span className="tiny"> · {l.label}</span>}<br />
                     {l.member
-                      ? <span className="tiny"><Link className="u" to={`/admin/users/${l.owner}`}>{l.member.name}</Link>{l.member.tier !== 'premium' && <span className="adm__tag">Not Premium: calls are refused</span>} · since {ago(l.assigned_at)} · analytics {l.analytics_until && Date.parse(l.analytics_until) > Date.now() ? `until ${when(l.analytics_until)}` : 'off'}</span>
-                      : <span className="tiny">Free</span>}
+                      ? <span className="tiny"><Link className="u" to={`/admin/users/${l.owner}`}>{l.member.name}</Link>{l.member.tier !== 'premium' && <span className="adm__tag">Not Premium: calls are refused</span>} · since {ago(l.assigned_at)} · {state(l)}{l.settings?.menu?.on ? ` · menu of ${l.settings.menu.options.length}` : ''}</span>
+                      : <span className="tiny">Free{l.suspended ? ' · suspended' : ''}</span>}
                     <br /><span className="tiny">{l.usage.calls} calls · {l.usage.missed} missed · {l.usage.out} call-backs · {l.usage.minutes} min{l.usage.cost ? ` · ${data.currency === 'NGN' || !data.currency ? naira(l.usage.cost) : `${data.currency} ${l.usage.cost.toFixed(2)}`}` : ''}</span>
                   </span>
                   {l.owner
-                    ? <button className="btn btn--sm" disabled={busy} onClick={() => { if (confirm(`Release ${l.number} from ${l.member?.name || 'this member'}? Their calls will stop ringing them.`)) run(async () => { await api('phone-release', { id: l.id }); toast('Released.'); await reload(); }); }}>Release</button>
+                    ? <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn btn--sm btn--fill" onClick={() => setEdit(l)}>Edit line</button>
+                        <button className="btn btn--sm" onClick={() => { setDays(l); setN('30'); }}>Paid days</button>
+                        <button className="btn btn--sm" disabled={busy} onClick={() => {
+                          if (l.suspended || confirm(`Suspend ${l.number}? Callers are refused until you resume it. ${l.member?.name || 'The member'} gets a notification.`)) run(async () => { await api('phone-suspend', { id: l.id, suspended: !l.suspended }); toast(l.suspended ? 'Resumed.' : 'Suspended.'); await reload(); });
+                        }}>{l.suspended ? 'Resume' : 'Suspend'}</button>
+                        <button className="btn btn--sm" disabled={busy} onClick={() => { if (confirm(`Release ${l.number} from ${l.member?.name || 'this member'}? Their calls will stop ringing them.`)) run(async () => { await api('phone-release', { id: l.id }); toast('Released.'); await reload(); }); }}>Release</button>
+                      </span>
                     : <span style={{ display: 'flex', gap: 8 }}>
                         <button className="btn btn--sm btn--fill" onClick={() => { setAssign(l); setWho(null); }}>Assign</button>
                         <button className="btn btn--sm" disabled={busy} onClick={() => run(async () => { await api('phone-remove', { id: l.id }); toast('Removed.'); await reload(); })}>Remove</button>
@@ -492,7 +505,34 @@ function PhoneNumbers({ toast }: Toast) {
           ) : <Empty title="No numbers yet."><p className="small">Buy Nigerian numbers in your Africa’s Talking dashboard (Voice → Phone numbers), then paste them above.</p></Empty>}
         </section>
       )}
-      <p className="tiny" style={{ marginTop: 16 }}>A member’s first number starts {r.all.phone_analytics_trial_days} free days of Smart Analytics. After that it costs {r.all.phone_analytics_coins.toLocaleString('en-NG')} coins for {r.all.phone_analytics_days} days (change these in coin_rules). Recordings are deleted after 90 days.</p>
+      {plan && <p className="tiny" style={{ marginTop: 16 }}>A member’s first number is free for {plan.trial_days} days. After that the whole line costs {naira(plan.naira)} a month, paid as {plan.coins.toLocaleString('en-NG')} coins for {plan.days} days; an unpaid line refuses calls but keeps its number and settings. Change the price and free days with the other TSB prices (catalog: phone). Recordings are deleted after 90 days.</p>}
+
+      <Sheet open={!!edit} onClose={() => setEdit(null)} label="Edit line">
+        {edit && <>
+          <h2 className="h2">{localNo(edit.number)}</h2>
+          <p className="small" style={{ margin: '8px 0 16px' }}>{edit.member?.name}’s greeting, caller menu, hours and forwarding. They see your changes in their app. Recorded audio can be removed here; only the member can upload new audio.</p>
+          <LineSettingsForm key={edit.id} initial={edit.settings} toast={toast} onSave={async (settings) => {
+            const x = await api<{ settings: PhoneSettings }>('phone-settings', { id: edit.id, settings });
+            toast('Saved. The line uses it from the next call.'); setEdit(null); await reload();
+            return x.settings;
+          }} />
+        </>}
+      </Sheet>
+
+      <Sheet open={!!days} onClose={() => setDays(null)} label="Paid days">
+        {days && <>
+          <h2 className="h2">Paid days for {localNo(days.number)}</h2>
+          <p className="small" style={{ margin: '8px 0 16px' }}>{state(days)}. Add days for a goodwill month or a payment made another way; take days away with a minus, like -7. No coins change hands.</p>
+          <Field label="Days"><input type="number" inputMode="numeric" value={n} onChange={(e) => setN(e.target.value)} /></Field>
+          {err && <p className="err" role="alert">{err}</p>}
+          <div className="btns btns--2" style={{ marginTop: 16 }}>
+            <button className="btn" onClick={() => setDays(null)}>Cancel</button>
+            <button className="btn btn--fill" disabled={busy || !Number(n)} onClick={() => run(async () => {
+              const x = await api('phone-days', { id: days.id, days: Number(n) }); toast(`Paid until ${when(x.paid_until)}.`); setDays(null); await reload();
+            })}>{Number(n) < 0 ? `Remove ${-Number(n)} days` : `Add ${Number(n) || 0} days`}</button>
+          </div>
+        </>}
+      </Sheet>
 
       <Sheet open={!!assign} onClose={() => setAssign(null)} label="Assign number">
         {assign && <>

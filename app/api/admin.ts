@@ -2,8 +2,8 @@
 // Who you are comes from your Supabase sign-in; what you may do comes from your role, checked here
 // on every call. The owner is OWNER_EMAIL; everyone else is a row in `team`. Every change is logged.
 import type { VercelRequest } from '@vercel/node';
-import { db, env, handle, HttpError, user, callWp, clean, isEmail, notify, coinRules } from '../server/lib.js';
-import { phoneEnv, webhookUrl } from '../server/phone.js';
+import { db, env, handle, HttpError, user, callWp, clean, isEmail, notify } from '../server/lib.js';
+import { linePlan, phoneEnv, validSettings, webhookUrl } from '../server/phone.js';
 import { send } from '../server/mail.js';
 
 const SCREENS = ['overview', 'users', 'phone', 'content', 'coins', 'therapy', 'community', 'affiliates', 'team'] as const;
@@ -26,6 +26,7 @@ const ACTIONS: Record<string, Screen> = {
   content: 'content', 'content-save': 'content', 'content-delete': 'content', episodes: 'content', 'episode-save': 'content', 'episode-delete': 'content',
   coins: 'coins', 'coins-adjust': 'coins',
   phone: 'phone', 'phone-add': 'phone', 'phone-assign': 'phone', 'phone-release': 'phone', 'phone-remove': 'phone', 'phone-label': 'phone',
+  'phone-settings': 'phone', 'phone-days': 'phone', 'phone-suspend': 'phone',
   therapy: 'therapy', 'therapist-save': 'therapy',
   reports: 'community', 'report-act': 'community',
   affiliates: 'affiliates', payout: 'affiliates',
@@ -168,7 +169,7 @@ export default handle(async (req: VercelRequest) => {
     case 'phone': {
       const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
       const [lines, calls] = await Promise.all([
-        db().from('phone_lines').select('id, number, owner, label, assigned_at, analytics_until, created_at').order('created_at'),
+        db().from('phone_lines').select('id, number, owner, label, settings, assigned_at, paid_until, suspended, created_at').order('created_at'),
         db().from('calls').select('line_id, status, direction, seconds, cost, currency, started_at').gte('started_at', month.toISOString()).limit(100000),
       ]);
       const ids = [...new Set((lines.data || []).map((l) => l.owner).filter(Boolean))];
@@ -185,6 +186,7 @@ export default handle(async (req: VercelRequest) => {
       }
       const keys = phoneEnv();
       return {
+        plan: await linePlan(),
         lines: (must(lines) || []).map((l) => ({ ...l, member: l.owner ? who[l.owner] || null : null, usage: use.get(l.id) || { calls: 0, missed: 0, out: 0, minutes: 0, cost: 0 } })),
         currency, keys,
         // The callback URL holds the webhook key, so only the owner and admins see it.
@@ -212,24 +214,26 @@ export default handle(async (req: VercelRequest) => {
       const { data: line } = await db().from('phone_lines').select('id, number, owner').eq('id', id).single();
       if (!line) throw new HttpError(404, 'Number not found.');
       if (line.owner) throw new HttpError(400, 'That number is already assigned.');
-      const r = await coinRules();
+      const plan = await linePlan();
       const now = new Date();
-      // The free Smart Analytics month starts with a member's first number, once.
-      const trial = !p.phone_trial_at ? new Date(now.getTime() + (r.phone_analytics_trial_days ?? 30) * 864e5).toISOString() : null;
+      // The free month starts with a member's first number, once. After that the line works once it's paid for.
+      const trial = !p.phone_trial_at ? new Date(now.getTime() + plan.trial_days * 864e5).toISOString() : null;
       const fwd = /^\+234[789]\d{9}$/.test(p.phone || '') ? [p.phone] : [];
       must(await db().from('phone_lines').update({
-        owner, assigned_at: now.toISOString(), analytics_until: trial, insights: null,
+        owner, assigned_at: now.toISOString(), paid_until: trial, suspended: false, insights: null,
         settings: { forward: fwd },
       }).eq('id', id).is('owner', null));
       if (trial) must(await db().from('profiles').update({ phone_trial_at: now.toISOString() }).eq('id', owner));
       await log('phone.assign', line.number, { user: owner, name: p.name });
-      await notify(owner, 'phone', `Your business number is ${line.number}. Set your greeting and hours in Me → Business line.`, '/me/phone').catch(() => {});
+      await notify(owner, 'phone', trial
+        ? `Your business number is ${line.number}, free for ${plan.trial_days} days. Set your greeting and hours in Me → Business line.`
+        : `Your business number is ${line.number}. Pay for a month in Me → Business line to switch it on.`, '/me/phone').catch(() => {});
       return { ok: true };
     }
     case 'phone-release': {
       const { data: line } = await db().from('phone_lines').select('number, owner').eq('id', String(b.id)).single();
       if (!line?.owner) throw new HttpError(400, 'That number isn’t assigned.');
-      must(await db().from('phone_lines').update({ owner: null, assigned_at: null, analytics_until: null, insights: null, settings: {} }).eq('id', String(b.id)));
+      must(await db().from('phone_lines').update({ owner: null, assigned_at: null, paid_until: null, suspended: false, insights: null, settings: {} }).eq('id', String(b.id)));
       await log('phone.release', line.number, { user: line.owner });
       await notify(line.owner, 'phone', `Your business number ${line.number} has been released. Your call history stays in the app.`, '/me').catch(() => {});
       return { ok: true };
@@ -237,6 +241,42 @@ export default handle(async (req: VercelRequest) => {
     case 'phone-label':
       must(await db().from('phone_lines').update({ label: clean(b.label, 120) }).eq('id', String(b.id)));
       return { ok: true };
+    // Greeting, hours, forwarding, menu and the rest, for any member's line (same checks as the member's own screen).
+    case 'phone-settings': {
+      const { data: line } = await db().from('phone_lines').select('number, owner').eq('id', String(b.id)).single();
+      if (!line?.owner) throw new HttpError(400, 'Assign the number to a member first.');
+      const settings = validSettings(b.settings, line.owner);
+      must(await db().from('phone_lines').update({ settings }).eq('id', String(b.id)));
+      await log('phone.settings', line.number, { user: line.owner });
+      return { settings };
+    }
+    // Add or take away days of service (a goodwill month, a refund, a correction). Owner and admins only.
+    case 'phone-days': {
+      if (!['owner', 'admin'].includes(me.role)) throw new HttpError(403, 'Only the owner and admins can change paid days.');
+      const days = Math.trunc(Number(b.days));
+      if (!days || Math.abs(days) > 366) throw new HttpError(400, 'Give a number of days between -366 and 366.');
+      const { data: line } = await db().from('phone_lines').select('number, owner, paid_until').eq('id', String(b.id)).single();
+      if (!line?.owner) throw new HttpError(400, 'That number isn’t assigned.');
+      const from = Math.max(Date.now(), Date.parse(line.paid_until || '') || 0);
+      const paid_until = new Date(from + days * 864e5).toISOString();
+      must(await db().from('phone_lines').update({ paid_until }).eq('id', String(b.id)));
+      await log('phone.days', line.number, { user: line.owner, days, paid_until });
+      if (days > 0) await notify(line.owner, 'phone', `TSB added ${days} day${days === 1 ? '' : 's'} to your business line.`, '/me/phone').catch(() => {});
+      return { paid_until };
+    }
+    // Pause a line (abuse, a dispute) without releasing the number. Calls are rejected while it's suspended.
+    case 'phone-suspend': {
+      if (!['owner', 'admin'].includes(me.role)) throw new HttpError(403, 'Only the owner and admins can suspend a line.');
+      const suspended = b.suspended === true;
+      const { data: line } = await db().from('phone_lines').select('number, owner').eq('id', String(b.id)).single();
+      if (!line) throw new HttpError(404, 'Number not found.');
+      must(await db().from('phone_lines').update({ suspended }).eq('id', String(b.id)));
+      await log(suspended ? 'phone.suspend' : 'phone.resume', line.number, { user: line.owner, reason: clean(b.reason, 200) });
+      if (line.owner) await notify(line.owner, 'phone', suspended
+        ? `Your business line ${line.number} is paused by the TSB team. Please contact support.`
+        : `Your business line ${line.number} is working again.`, '/me/phone').catch(() => {});
+      return { suspended };
+    }
     case 'phone-remove': {
       const { data: line } = await db().from('phone_lines').select('number, owner').eq('id', String(b.id)).single();
       if (line?.owner) throw new HttpError(400, 'Release the number before removing it.');

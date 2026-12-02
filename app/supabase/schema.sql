@@ -673,14 +673,23 @@ create table if not exists phone_lines (
   owner uuid unique references profiles on delete set null,
   label text not null default '',      -- a note for the team, e.g. "MTN, bought Dec 2026"
   -- {greeting, greeting_audio, hours:{days,start,end}, closed_message, forward:[+234…], ring:'together'|'order',
-  --  record, voicemail, queue, hold_music}
+  --  record, voicemail, queue, hold_music, menu:{on, prompt, options:[{key, label, action:'ring'|'voicemail'|'info', forward, text}]}}
   settings jsonb not null default '{}',
   assigned_at timestamptz,
-  analytics_until timestamptz,          -- Smart Analytics open until then (trial, then paid with coins)
+  paid_until timestamptz,               -- the line works until then (free month, then paid with coins)
+  suspended boolean not null default false,  -- set by the team; a suspended line rejects calls
   insights jsonb,                       -- cached AI summary of recent calls {at, ...}
   created_at timestamptz not null default now()
 );
-alter table profiles add column if not exists phone_trial_at timestamptz;  -- when the free analytics month started (once per member)
+-- Earlier versions called paid_until analytics_until (it only covered Smart Analytics).
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_name = 'phone_lines' and column_name = 'analytics_until') then
+    alter table phone_lines rename column analytics_until to paid_until;
+  end if;
+end $$;
+alter table phone_lines add column if not exists paid_until timestamptz;
+alter table phone_lines add column if not exists suspended boolean not null default false;
+alter table profiles add column if not exists phone_trial_at timestamptz;  -- when the free month started (once per member)
 
 create table if not exists calls (
   id uuid primary key default gen_random_uuid(),
@@ -708,8 +717,10 @@ create table if not exists calls (
   transcript text not null default '',
   transcript_status text not null default '' check (transcript_status in ('', 'pending', 'done', 'failed', 'off')),
   read_at timestamptz,
+  menu_choice text not null default '',     -- the caller menu option they picked, e.g. "Sales"
   created_at timestamptz not null default now()
 );
+alter table calls add column if not exists menu_choice text not null default '';
 create index if not exists calls_owner on calls (owner, started_at desc);
 create index if not exists calls_line_live on calls (line_id, status) where status = 'live';
 create index if not exists calls_pending on calls (created_at) where recording_src <> '' and recording_path = '';
@@ -719,7 +730,7 @@ alter table calls enable row level security;
 drop policy if exists own_read on phone_lines;
 create policy own_read on phone_lines for select using (owner = auth.uid());
 revoke all on phone_lines from authenticated, anon;
-grant select (id, number, settings, assigned_at, analytics_until, insights) on phone_lines to authenticated;
+grant select (id, number, settings, assigned_at, paid_until, suspended, insights) on phone_lines to authenticated;
 drop policy if exists own_read on calls;
 create policy own_read on calls for select using (owner = auth.uid());
 drop policy if exists own_mark on calls;
@@ -728,33 +739,42 @@ revoke update on calls from authenticated;
 grant update (read_at) on calls to authenticated;
 revoke select on calls from authenticated;
 grant select (id, line_id, direction, caller, route, status, outside_hours, started_at, ended_at, seconds, talk_seconds, wait_seconds,
-  answered_by, recording_kind, recording_gone, transcript, transcript_status, read_at, created_at) on calls to authenticated;
+  answered_by, recording_kind, recording_gone, transcript, transcript_status, read_at, menu_choice, created_at) on calls to authenticated;
 -- recording_path stays server-side: the app asks /api/phone for a short-lived link.
 
 -- Recordings are private. Only the server (service role) reads or writes this bucket.
 insert into storage.buckets (id, name, public) values ('call-recordings', 'call-recordings', false) on conflict (id) do nothing;
 
--- Smart Analytics: a free month, then coins. ₦30,000 of coins: 6,750 ≈ bundle 4 + bundle 3 (₦30,000 → 6,700) plus a few earned coins.
--- A Premium member earns roughly 450 coins a month, so the monthly price is out of reach without buying coins.
+-- The whole business line: a free month from a member's first number, then ₦25,000 of coins a month.
+-- The naira price and free days are set in WordPress → Settings → TSB Card (catalog.phone); the server turns the
+-- price into coins at the best bundle rate (₦25,000 → 5,625 coins) and charges through buy_phone_line below.
+-- A Premium member earns roughly 450 coins a month, so paying for the line almost always means buying coins.
+-- These rules are the fallback when the catalog has no phone price, and phone_line_days is the length of a paid month.
 insert into coin_rules (key, value, note) values
-  ('phone_analytics_coins', 6750, 'Smart Analytics, coins for 30 days after the free month (about ₦30,000 of coins)'),
-  ('phone_analytics_trial_days', 30, 'Free Smart Analytics days when a number is first assigned'),
-  ('phone_analytics_days', 30, 'Days each Smart Analytics payment adds')
+  ('phone_line_coins', 5625, 'Business line, coins a month if the catalog has no phone price (₦25,000 at the best bundle rate)'),
+  ('phone_line_trial_days', 30, 'Free days with a first business number, if the catalog has none'),
+  ('phone_line_days', 30, 'Days each business line payment adds')
 on conflict (key) do nothing;
+delete from coin_rules where key in ('phone_analytics_coins', 'phone_analytics_trial_days', 'phone_analytics_days');
+drop function if exists buy_phone_analytics();
+drop function if exists buy_phone_line();
 
-create or replace function buy_phone_analytics() returns timestamptz language plpgsql security definer set search_path = public as $$
-declare line phone_lines; bal int; price int := coin_rule('phone_analytics_coins'); days int := coin_rule('phone_analytics_days'); until timestamptz;
+-- Called by /api/phone (service role) with the price it worked out from the catalog. Members can't call it.
+create or replace function buy_phone_line(p_owner uuid, p_coins int, p_days int) returns timestamptz language plpgsql security definer set search_path = public as $$
+declare line phone_lines; bal int; until timestamptz;
 begin
-  if auth.uid() is null then raise exception 'Not signed in'; end if;
-  perform 1 from profiles where id = auth.uid() and tier = 'premium' for update;
-  if not found then raise exception 'Smart Analytics comes with a TSB Premium business line'; end if;
-  select * into line from phone_lines where owner = auth.uid() for update;
+  if p_coins is null or p_coins < 1 or p_days is null or p_days < 1 then raise exception 'The business line price isn’t set'; end if;
+  perform 1 from profiles where id = p_owner and tier = 'premium' for update;
+  if not found then raise exception 'The business line comes with TSB Premium'; end if;
+  select * into line from phone_lines where owner = p_owner for update;
   if line.id is null then raise exception 'You don’t have a business number yet'; end if;
-  select coalesce(sum(amount), 0) into bal from coins where owner = auth.uid();
-  if bal < price then raise exception 'You need % coins for 30 more days of Smart Analytics', price; end if;
-  insert into coins (owner, amount, reason) values (auth.uid(), -price, 'Smart Analytics, ' || days || ' days');
-  until := greatest(coalesce(line.analytics_until, now()), now()) + make_interval(days => days);
-  update phone_lines set analytics_until = until where id = line.id;
+  if line.suspended then raise exception 'Your line is paused by the TSB team. Please contact support.'; end if;
+  select coalesce(sum(amount), 0) into bal from coins where owner = p_owner;
+  if bal < p_coins then raise exception 'You need % coins for % more days of your business line', p_coins, p_days; end if;
+  insert into coins (owner, amount, reason) values (p_owner, -p_coins, 'Business line, ' || p_days || ' days');
+  until := greatest(coalesce(line.paid_until, now()), now()) + make_interval(days => p_days);
+  update phone_lines set paid_until = until where id = line.id;
   return until;
 end $$;
-grant execute on function buy_phone_analytics() to authenticated;
+revoke execute on function buy_phone_line(uuid, int, int) from public, anon, authenticated;
+grant execute on function buy_phone_line(uuid, int, int) to service_role;

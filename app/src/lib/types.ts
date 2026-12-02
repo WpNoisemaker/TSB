@@ -51,6 +51,7 @@ export type Catalog = {
   tiers: Record<Tier, { price: number; pack_size: number; reorder_price: number; delivery_days: [number, number] }>;
   upgrade: { credit: number; price: number };
   links: { whatsapp: string; app: string };
+  phone?: { price: number; trial_days: number };
 };
 
 export type TsbEvent = { id: string; token: string; title: string; starts_at: string; place: string; details: string; created_at: string };
@@ -71,13 +72,19 @@ export type Bundle = { id: string; coins: number; naira: number; popular?: boole
 export type PhoneSettings = {
   greeting: string; greeting_audio: string; hours: { days: number[]; start: string; end: string }; closed_message: string;
   forward: string[]; ring: 'together' | 'order'; record: boolean; voicemail: boolean; queue: boolean; hold_music: string;
+  menu: PhoneMenu;
 };
-export type PhoneLine = { id: string; number: string; settings: Partial<PhoneSettings>; assigned_at: string | null; analytics_until: string | null; insights: PhoneInsights | null };
+/** "Press 1 for sales": played after the greeting during business hours. No key pressed → the normal route. */
+export type PhoneMenu = { on: boolean; prompt: string; options: PhoneMenuOption[] };
+export type PhoneMenuOption = { key: string; label: string; action: 'ring' | 'voicemail' | 'info'; forward: string[]; text: string };
+export type PhoneLine = { id: string; number: string; settings: Partial<PhoneSettings>; assigned_at: string | null; paid_until: string | null; suspended: boolean; insights: PhoneInsights | null };
+/** The business line's monthly price: naira from the catalog (Settings → TSB Card), charged in coins. */
+export type PhonePlan = { naira: number; coins: number; days: number; trial_days: number };
 export type PhoneInsights = { at: string; headline: string; topics: { topic: string; calls: number }[]; actions: string[] };
 export type Call = {
   id: string; line_id: string | null; direction: 'in' | 'out'; caller: string; route: string;
   status: 'live' | 'answered' | 'missed' | 'voicemail' | 'closed'; outside_hours: boolean;
   started_at: string; ended_at: string | null; seconds: number; talk_seconds: number; wait_seconds: number; answered_by: string;
   recording_kind: '' | 'call' | 'voicemail'; recording_gone: boolean; transcript: string; transcript_status: '' | 'pending' | 'done' | 'failed' | 'off';
-  read_at: string | null; created_at: string;
+  read_at: string | null; created_at: string; menu_choice?: string;
 };

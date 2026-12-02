@@ -5,7 +5,7 @@ import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
 import { demoAdmin } from './demoAdmin';
 import type { Catalog, Story } from './types';
 import { COIN_DEFAULTS as R } from './economy';
-import { phoneSettings, phoneStats } from './phone';
+import { linePaid, phonePlan, phoneSettings, phoneStats } from './phone';
 import type { Call } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -128,15 +128,6 @@ export const db = {
         demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: amt, reason: 'Daily streak', created_at: new Date().toISOString() });
         return amt as T;
       }
-      if (fn === 'buy_phone_analytics') {
-        const line = demoStore.phone_lines[0] as { analytics_until: string } | undefined;
-        if (!line) throw new Error('You don’t have a business number yet');
-        const bal = demoStore.coins.reduce((s, c) => s + Number(c.amount), 0);
-        if (bal < R.phone_analytics_coins) throw new Error(`You need ${R.phone_analytics_coins} coins for 30 more days of Smart Analytics`);
-        demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -R.phone_analytics_coins, reason: 'Smart Analytics, 30 days', created_at: new Date().toISOString() });
-        line.analytics_until = new Date(Math.max(Date.now(), Date.parse(line.analytics_until || '')) + 30 * 864e5).toISOString();
-        return line.analytics_until as T;
-      }
       return null as T;
     }
     const { data, error } = await sb!.rpc(fn, args);
@@ -168,17 +159,25 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 450));
   if (path === 'admin') return demoAdmin(b);
   if (path === 'phone') {
-    const line = demoStore.phone_lines[0] as { id: string; settings: Record<string, unknown>; analytics_until: string | null; insights: unknown } | undefined;
+    const line = demoStore.phone_lines[0] as { id: string; settings: Record<string, unknown>; paid_until: string | null; suspended: boolean; insights: unknown } | undefined;
     if (!line) throw new Error('You don’t have a business number yet. TSB assigns one to every Premium member.');
-    if (b.a === 'save') { line.settings = b.settings as Record<string, unknown>; return { settings: line.settings }; }
+    const plan = phonePlan(R, demoCatalog);
+    if (b.a === 'plan') return { plan, paid_until: line.paid_until, suspended: line.suspended };
+    if (b.a === 'renew') {
+      const bal = demoStore.coins.reduce((t, c) => t + Number(c.amount), 0);
+      if (bal < plan.coins) throw new Error(`You need ${plan.coins} coins for ${plan.days} more days of your business line`);
+      demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -plan.coins, reason: `Business line, ${plan.days} days`, created_at: new Date().toISOString() });
+      line.paid_until = new Date(Math.max(Date.now(), Date.parse(line.paid_until || '') || 0) + plan.days * 864e5).toISOString();
+      return { paid_until: line.paid_until, plan };
+    }
+    if (b.a === 'save') { line.settings = b.settings as Record<string, unknown>; return { settings: phoneSettings(line.settings) }; }
     if (b.a === 'play') throw new Error('Demo: recordings play once your line is live.');
     if (b.a === 'callback') return { ringing: '+2349039498519' };
     if (b.a === 'analytics') {
-      const price = { coins: R.phone_analytics_coins, days: R.phone_analytics_days };
       const stats = phoneStats(demoStore.calls as Call[], phoneSettings(line.settings), { '+2348031234501': 'Chidi Obi', '+2347062345603': 'Amara Mensah' });
-      const open = !!line.analytics_until && Date.parse(line.analytics_until) > Date.now();
-      if (!open) return { open, until: line.analytics_until, price, teaser: { total: stats.total, callBack: stats.callBack.length, advice: stats.advice.length } };
-      return { open, until: line.analytics_until, price, stats, insights: line.insights, ai: true };
+      const open = linePaid(line);
+      if (!open) return { open, until: line.paid_until, teaser: { total: stats.total, callBack: stats.callBack.length, advice: stats.advice.length } };
+      return { open, until: line.paid_until, stats, insights: line.insights, ai: true };
     }
     return { ok: true };
   }

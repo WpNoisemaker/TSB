@@ -13,7 +13,7 @@ export const COIN_DEFAULTS = {
   bundle_2_coins: 1050, bundle_2_naira: 5000,
   bundle_3_coins: 2200, bundle_3_naira: 10000,
   bundle_4_coins: 4500, bundle_4_naira: 20000,
-  phone_analytics_coins: 6750, phone_analytics_trial_days: 30, phone_analytics_days: 30,
+  phone_line_coins: 5625, phone_line_trial_days: 30, phone_line_days: 30,
 };
 export type CoinRules = typeof COIN_DEFAULTS;
 

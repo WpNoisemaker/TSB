@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 const db = new PGlite();
 await db.exec(`
-  create role authenticated; create role anon;
+  create role authenticated; create role anon; create role service_role;
   create schema auth; create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
   create schema storage; create table storage.buckets (id text primary key, name text, public boolean);
@@ -41,14 +41,14 @@ await db.exec(`update profiles set therapy_minutes = 120 where id = '${u}'; inse
 await db.exec(`select set_config('request.uid','${v}', false)`);
 const prem = (await db.query(`select claim_daily() as a`)).rows[0].a;
 if (prem !== 205) throw new Error('premium claim wrong: ' + prem);
-// Business line: Smart Analytics costs phone_analytics_coins, needs a line and enough coins, and extends 30 days.
+// Business line: each month costs phone_line_coins, needs a line and enough coins, and extends 30 days.
 await db.exec(`insert into phone_lines (number, owner) values ('+2342012345678', '${v}')`);
-try { await db.query(`select buy_phone_analytics()`); throw new Error('analytics sold without coins'); } catch (e) { if (!/coins for 30/.test(e.message)) throw e; }
-const ap = (await db.query(`select coin_rule('phone_analytics_coins') p`)).rows[0].p;
+try { await db.query(`select buy_phone_line('${v}', 5625, 30)`); throw new Error('line sold without coins'); } catch (e) { if (!/coins for 30/.test(e.message)) throw e; }
+const ap = (await db.query(`select coin_rule('phone_line_coins') p`)).rows[0].p;
 await db.exec(`insert into coins (owner, amount, reason) values ('${v}', ${ap}, 'Test top-up')`);
-const until = (await db.query(`select buy_phone_analytics() t`)).rows[0].t;
-if (!(new Date(until) > new Date(Date.now() + 29 * 864e5))) throw new Error('analytics not extended');
-if ((await db.query(`select sum(amount)::int s from coins where owner='${v}'`)).rows[0].s !== 205) throw new Error('analytics charge wrong');
+const until = (await db.query(`select buy_phone_line('${v}', 5625, 30) t`)).rows[0].t;
+if (!(new Date(until) > new Date(Date.now() + 29 * 864e5))) throw new Error('line not extended');
+if ((await db.query(`select sum(amount)::int s from coins where owner='${v}'`)).rows[0].s !== 205) throw new Error('line charge wrong');
 await db.exec(`insert into calls (owner, line_id, caller) select '${v}', id, '+2348030000000' from phone_lines`);
 await db.exec(`select set_config('request.uid','${u}', false)`);
 console.log((await db.query(`select key, value from coin_rules order by key`)).rows.map((r) => `${r.key}=${r.value}`).join(' '));

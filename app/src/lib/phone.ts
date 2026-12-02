@@ -1,6 +1,6 @@
 // The business line's rules, shared by the app and the server: default settings, business hours,
 // and Smart Analytics (worked out from the call log). Pure functions, no browser or Node APIs.
-import type { Call, PhoneSettings } from './types.js';
+import type { Call, Catalog, PhoneMenu, PhonePlan, PhoneSettings } from './types.js';
 
 export const PHONE_DEFAULTS: PhoneSettings = {
   greeting: 'Thank you for calling. Please hold while we connect you.',
@@ -8,8 +8,30 @@ export const PHONE_DEFAULTS: PhoneSettings = {
   hours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00' },
   closed_message: 'We are closed right now. Our hours are Monday to Friday, 9 AM to 5 PM.',
   forward: [], ring: 'order', record: true, voicemail: true, queue: true, hold_music: '',
+  menu: { on: false, prompt: '', options: [] },
 };
-export const phoneSettings = (s: Partial<PhoneSettings> | null | undefined): PhoneSettings => ({ ...PHONE_DEFAULTS, ...(s || {}), hours: { ...PHONE_DEFAULTS.hours, ...(s?.hours || {}) } });
+export const phoneSettings = (s: Partial<PhoneSettings> | null | undefined): PhoneSettings => ({
+  ...PHONE_DEFAULTS, ...(s || {}), hours: { ...PHONE_DEFAULTS.hours, ...(s?.hours || {}) }, menu: { ...PHONE_DEFAULTS.menu, ...(s?.menu || {}) },
+});
+/** What callers hear: the member's own words, or "For sales, press 1. For support, press 2." */
+export const menuPrompt = (m: PhoneMenu) => m.prompt.trim() || m.options.map((o) => `For ${o.label}, press ${o.key}.`).join(' ');
+
+/** The monthly price. Naira and free days come from the catalog (Settings → TSB Card); coins are that naira at
+ *  the best bundle rate, so a member who buys coins pays exactly the price. coin_rules are the fallback. */
+export function phonePlan(rules: Record<string, number>, cat?: Catalog | null): PhonePlan {
+  const rates = [1, 2, 3, 4, 5, 6].map((i) => [rules[`bundle_${i}_naira`], rules[`bundle_${i}_coins`]]).filter(([n, c]) => n > 0 && c > 0).map(([n, c]) => n / c);
+  const best = rates.length ? Math.min(...rates) : 0;
+  const naira = cat?.phone?.price && cat.phone.price > 0 ? cat.phone.price : 0;
+  const coins = naira && best ? Math.ceil(naira / best) : rules.phone_line_coins ?? 5625;
+  return {
+    naira: naira || Math.round(coins * (best || 4.44)),
+    coins,
+    days: rules.phone_line_days ?? 30,
+    trial_days: cat?.phone && cat.phone.trial_days >= 0 ? cat.phone.trial_days : rules.phone_line_trial_days ?? 30,
+  };
+}
+export const linePaid = (l: { paid_until: string | null; suspended?: boolean } | null | undefined, now = Date.now()) =>
+  !!l && !l.suspended && !!l.paid_until && Date.parse(l.paid_until) > now;
 
 const TZ = 'Africa/Lagos';
 /** Lagos weekday (0 Sunday) and minutes since midnight. */
@@ -84,7 +106,7 @@ export function phoneStats(all: Call[], s: PhoneSettings, names: Record<string, 
     voicemail: calls.filter((c) => c.status === 'voicemail').length, outsideHours,
     answerRate: calls.length ? Math.round((answered.length / calls.length) * 100) : 0,
     avgTalk: avg(answered.map((c) => c.talk_seconds)), avgWait: avg(queued.map((c) => c.wait_seconds)), abandoned,
-    trend: before ? Math.round(((calls.length - before) / before) * 100) : null,
+    trend: before >= 10 ? Math.round(((calls.length - before) / before) * 100) : null,
     byHour, byDay, busiest, worstHour, newCallers, repeatCallers, callBack, advice: [],
   };
   st.advice = advise(st, s, calls);

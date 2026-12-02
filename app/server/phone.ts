@@ -2,9 +2,9 @@
 // Calls: AT posts each step of a call to /api/phone?a=voice&k=PHONE_WEBHOOK_KEY and we answer with XML.
 // Recordings are copied into private Supabase storage and transcribed; they're deleted after 90 days.
 import Anthropic from '@anthropic-ai/sdk';
-import { db, env, esc, HttpError, notify } from './lib.js';
-import { phoneSettings, type PhoneStats } from '../src/lib/phone.js';
-import type { Call, PhoneInsights, PhoneSettings } from '../src/lib/types.js';
+import { clean, coinRules, db, env, esc, HttpError, notify, phoneE164 } from './lib.js';
+import { linePaid, menuPrompt, phonePlan, phoneSettings, PHONE_DEFAULTS, type PhoneStats } from '../src/lib/phone.js';
+import type { Call, Catalog, PhoneInsights, PhoneMenuOption, PhonePlan, PhoneSettings } from '../src/lib/types.js';
 
 export const RECORDINGS = 'call-recordings';
 export const KEEP_DAYS = 90;
@@ -28,11 +28,80 @@ export const dial = (numbers: string[], s: PhoneSettings, callerId = '') =>
   `<Dial phoneNumbers="${esc(numbers.join(','))}" record="${s.record}" sequential="${s.ring === 'order'}"${s.hold_music ? ` ringbackTone="${esc(s.hold_music)}"` : ''}${callerId ? ` callerId="${esc(callerId)}"` : ''}/>`;
 export const enqueue = (queue: string, s: PhoneSettings) => `<Enqueue name="${esc(queue)}"${s.hold_music ? ` holdMusic="${esc(s.hold_music)}"` : ''}/>`;
 export const dequeue = (number: string, queue: string) => `<Dequeue phoneNumber="${esc(number)}" name="${esc(queue)}"/>`;
+/** The caller menu. If no key is pressed AT moves on to whatever follows, which is the line's normal route. */
+export const menu = (s: PhoneSettings) =>
+  `<GetDigits timeout="8" numDigits="1" callbackUrl="${esc(webhookUrl('menu'))}">${say(menuPrompt(s.menu))}</GetDigits>`;
+export const menuOption = (s: PhoneSettings, key: string): PhoneMenuOption | undefined => s.menu.options.find((o) => o.key === key);
 
-/** The line for an AT number, with its owner if they may use it (Premium, not paused). */
+/** The price of a month: naira and free days from the catalog on tsbcard.ng, coins worked out from the bundles. */
+export async function linePlan(): Promise<PhonePlan> {
+  const [rules, cat] = await Promise.all([
+    coinRules(),
+    fetch(`${env.wpUrl}/wp-json/tsb/v1/catalog`).then((r) => (r.ok ? (r.json() as Promise<Catalog>) : null)).catch(() => null),
+  ]);
+  return phonePlan(rules, cat);
+}
+
+/** Line settings, checked, for the member's app and for Admin. Forwarding numbers are Nigerian mobiles only (no
+ *  premium or foreign numbers on TSB's bill); audio must be the owner's own upload. */
+export function validSettings(raw: unknown, owner: string): PhoneSettings {
+  const x = (raw || {}) as Partial<PhoneSettings>;
+  const numbers = (list: unknown, max: number, what: string) => {
+    const given = (Array.isArray(list) ? list : []).map(String).filter((n) => n.trim());
+    if (given.some((n) => !phoneE164(n))) throw new HttpError(400, `${what} must be Nigerian mobile numbers, like 0803 123 4567.`);
+    const ok = [...new Set(given.map((n) => phoneE164(n)))];
+    if (ok.length > max) throw new HttpError(400, `Up to ${max} ${what.toLowerCase()}.`);
+    return ok;
+  };
+  const forward = numbers(x.forward, 3, 'Forwarding numbers');
+  const own = `${env.supabaseUrl}/storage/v1/object/public/photos/${owner}/`;
+  const audio = (u: unknown) => { const v = clean(u, 500); if (v && !v.startsWith(own)) throw new HttpError(400, 'Upload the audio from the app.'); return v; };
+  const hm = (v: unknown, d: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : d);
+  const days = [...new Set((x.hours?.days || []).map(Number).filter((d) => d >= 0 && d <= 6))].sort();
+  const hours = { days, start: hm(x.hours?.start, '09:00'), end: hm(x.hours?.end, '17:00') };
+  if (hours.end <= hours.start) throw new HttpError(400, 'Closing time must be after opening time.');
+
+  const m = (x.menu || {}) as Partial<PhoneSettings['menu']>;
+  const options: PhoneMenuOption[] = [];
+  for (const o of Array.isArray(m.options) ? m.options.slice(0, 9) : []) {
+    const key = String(o?.key || '');
+    if (!/^[1-9]$/.test(key)) throw new HttpError(400, 'Menu keys are 1 to 9.');
+    if (options.some((p) => p.key === key)) throw new HttpError(400, `Key ${key} is used twice in the menu.`);
+    const label = clean(o.label, 60);
+    if (!label) throw new HttpError(400, `Give option ${key} a name, like “sales”.`);
+    const action = o.action === 'voicemail' || o.action === 'info' ? o.action : 'ring';
+    const opt: PhoneMenuOption = { key, label, action, forward: [], text: '' };
+    if (action === 'ring') {
+      opt.forward = numbers(o.forward, 3, `Numbers for “${label}”`);
+      if (!opt.forward.length && !forward.length) throw new HttpError(400, `Add a number to ring for “${label}”.`);
+    }
+    if (action === 'info') {
+      opt.text = clean(o.text, 600);
+      if (!opt.text) throw new HttpError(400, `Write what callers hear for “${label}”.`);
+    }
+    options.push(opt);
+  }
+  options.sort((a, b) => a.key.localeCompare(b.key));
+  const on = m.on === true && options.length > 0;
+  return {
+    greeting: clean(x.greeting, 400) || PHONE_DEFAULTS.greeting,
+    greeting_audio: audio(x.greeting_audio),
+    hours,
+    closed_message: clean(x.closed_message, 400) || PHONE_DEFAULTS.closed_message,
+    forward,
+    ring: x.ring === 'together' ? 'together' : 'order',
+    record: x.record !== false,
+    voicemail: x.voicemail !== false,
+    queue: x.queue !== false,
+    hold_music: audio(x.hold_music),
+    menu: { on, prompt: clean(m.prompt, 400), options },
+  };
+}
+
+/** The line for an AT number, with its owner if they may use it: Premium, not paused, line paid up and not suspended. */
 export async function lineFor(number: string) {
-  const { data: line } = await db().from('phone_lines').select('id, number, owner, settings').eq('number', number).maybeSingle();
-  if (!line?.owner) return null;
+  const { data: line } = await db().from('phone_lines').select('id, number, owner, settings, paid_until, suspended').eq('number', number).maybeSingle();
+  if (!line?.owner || !linePaid(line)) return null;
   const { data: p } = await db().from('profiles').select('tier, paused').eq('id', line.owner).single();
   if (!p || p.tier !== 'premium' || p.paused) return null;
   return { ...line, owner: line.owner as string, s: phoneSettings(line.settings) };

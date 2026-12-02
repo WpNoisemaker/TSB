@@ -1,5 +1,5 @@
 // Daily at 06:30 UTC (07:30 in Lagos): yesterday's card-visit digest, bill reminders, the morning briefing,
-// and the business line's housekeeping (recordings past 90 days, unfinished transcripts, Smart Analytics reminders).
+// and the business line's housekeeping (recordings past 90 days, unfinished transcripts, renewal reminders).
 import type { VercelRequest } from '@vercel/node';
 import { db, env, handle, HttpError, notify } from '../server/lib.js';
 import { expireRecordings, processPending } from '../server/phone.js';
@@ -26,11 +26,11 @@ export default handle(async (req: VercelRequest) => {
   // Business line.
   const expired = await expireRecordings().catch((e) => { console.error('expire', e); return 0; });
   const processed = await processPending(undefined, 10).catch(() => 0);
-  const { data: lines } = await db().from('phone_lines').select('owner, analytics_until').not('owner', 'is', null).not('analytics_until', 'is', null);
+  const { data: lines } = await db().from('phone_lines').select('owner, number, paid_until').not('owner', 'is', null).not('paid_until', 'is', null).eq('suspended', false);
   for (const l of lines || []) {
-    const left = Math.ceil((Date.parse(l.analytics_until) - Date.now()) / 864e5);
-    if (left === 3) { await notify(l.owner, 'phone', 'Smart Analytics ends in 3 days. Keep it with coins from Phone → Analytics.', '/me/phone/insights'); sent++; }
-    if (left === 0) { await notify(l.owner, 'phone', 'Smart Analytics has ended. Your calls, recordings and voicemail carry on as normal.', '/me/phone/insights'); sent++; }
+    const left = Math.ceil((Date.parse(l.paid_until) - Date.now()) / 864e5);
+    if (left === 3) { await notify(l.owner, 'phone', `Your business line ${l.number} is paid for 3 more days. Renew it with coins in Me → Business line.`, '/me/phone'); sent++; }
+    if (left === 0) { await notify(l.owner, 'phone', `Your business line ${l.number} has stopped taking calls. Renew it with coins to switch it back on; your number is kept for you.`, '/me/phone'); sent++; }
   }
   return { ok: true, sent, expired, processed };
 });

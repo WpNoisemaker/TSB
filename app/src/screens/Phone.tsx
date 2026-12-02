@@ -1,11 +1,10 @@
 // Premium business line: the number, call history, recordings, transcripts, voicemail, settings and Smart Analytics.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { db, server, sb, DEMO } from '../lib/data';
-import { useCoinRules } from '../lib/economy';
+import { catalog, db, server, sb, DEMO } from '../lib/data';
 import { ago, dayMonth, naira, time } from '../lib/format';
-import { DAY_NAMES, hourRange, isOpen, phoneSettings, type PhoneStats } from '../lib/phone';
-import type { Call, Coin, Contact, PhoneInsights, PhoneLine, PhoneSettings } from '../lib/types';
+import { DAY_NAMES, hourRange, isOpen, linePaid, menuPrompt, phoneSettings, type PhoneStats } from '../lib/phone';
+import type { Call, Coin, Contact, PhoneInsights, PhoneLine, PhoneMenuOption, PhonePlan, PhoneSettings } from '../lib/types';
 import { Bar, Empty, ErrorNote, Field, GoldCoin, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
 
 export default function Phone() {
@@ -43,6 +42,8 @@ function useNames() {
 }
 
 function Upsell() {
+  const { data: cat } = useLoad(() => catalog());
+  const price = cat?.phone?.price, free = cat?.phone?.trial_days ?? 30;
   return (
     <div className="screen">
       <Bar title="Business line" />
@@ -50,8 +51,9 @@ function Upsell() {
         <p className="k k--gold">TSB Premium</p>
         <h2 className="h2" style={{ marginTop: 8 }}>Your own business phone number</h2>
         <ul className="list" style={{ marginTop: 12 }}>
-          {['A professional greeting for every caller', 'Call queue with hold music, business hours and forwarding', 'Recordings kept 90 days, with transcripts', 'Voicemail sent to the app', 'Smart Analytics: who to call back and when you’re busiest'].map((t) => <li key={t}><Icon n="check" s={16} /><span className="list__main">{t}</span></li>)}
+          {['A professional greeting for every caller', 'Call queue with hold music, business hours and forwarding', 'Recordings kept 90 days, with transcripts', 'A caller menu: “Press 1 for sales”', 'Voicemail sent to the app', 'Smart Analytics: who to call back and when you’re busiest'].map((t) => <li key={t}><Icon n="check" s={16} /><span className="list__main">{t}</span></li>)}
         </ul>
+        <p className="small" style={{ marginTop: 12 }}>Free for {free} days, then {price ? `${naira(price)} a month` : 'a monthly fee'}, paid with TSB coins.</p>
         <Link to="/card/orders" className="btn btn--fill btn--block" style={{ marginTop: 16 }}>Upgrade to Premium</Link>
       </div>
     </div>
@@ -79,7 +81,6 @@ function Home() {
   const open = isOpen(s);
   const holding = (calls || []).filter((c) => c.status === 'live' && c.route === 'queue').length;
   const unseen = (calls || []).filter((c) => !c.read_at && c.direction === 'in' && c.status !== 'answered' && c.status !== 'live').length;
-  const trialLeft = line.analytics_until ? Math.ceil((Date.parse(line.analytics_until) - Date.now()) / 864e5) : 0;
   const copy = async () => { try { await navigator.clipboard.writeText(local(line.number)); toast('Number copied.'); } catch { /* not allowed */ } };
   return (
     <div className="screen">
@@ -91,13 +92,15 @@ function Home() {
           <span className={`tag${open ? ' tag--gold' : ''}`}>{open ? 'Open now' : 'Closed now'}</span>{' '}
           {s.forward.length ? `Rings ${s.forward.map(local).join(s.ring === 'order' ? ', then ' : ' and ')}` : 'No forwarding number yet, so callers go to voicemail'}
         </p>
+        {!linePaid(line) && <p className="err" style={{ marginTop: 10 }}>{line.suspended ? 'Your line is paused by the TSB team, so callers can’t get through. Please contact support.' : 'Your line isn’t taking calls. Renew it below and it works again straight away.'}</p>}
         {holding > 0 && <p className="err" style={{ marginTop: 10 }}>{holding} {holding === 1 ? 'caller is' : 'callers are'} on hold. Call your business number from your phone to pick up.</p>}
       </div>
       <nav className="list" style={{ marginTop: 16 }}>
         <Link to="/me/phone/calls"><Icon n="phone" /><span className="list__main"><span className="list__t">Calls and voicemail</span><span className="list__s">{unseen ? `${unseen} missed or new voicemail` : 'History, recordings and transcripts'}</span></span><Icon n="chev" s={18} /></Link>
-        <Link to="/me/phone/insights"><Icon n="chart" /><span className="list__main"><span className="list__t">Smart Analytics</span><span className="list__s">{trialLeft > 0 ? `${trialLeft} ${trialLeft === 1 ? 'day' : 'days'} left` : 'Who to call back, busiest hours, what callers ask for'}</span></span><Icon n="chev" s={18} /></Link>
-        <Link to="/me/phone/settings"><Icon n="gear" /><span className="list__main"><span className="list__t">Greeting, hours and forwarding</span><span className="list__s">{`${s.hours.days.map((d) => DAY_NAMES[d].slice(0, 3)).join(' ')} · ${s.hours.start}–${s.hours.end}${s.record ? ' · recording on' : ''}`}</span></span><Icon n="chev" s={18} /></Link>
+        <Link to="/me/phone/insights"><Icon n="chart" /><span className="list__main"><span className="list__t">Smart Analytics</span><span className="list__s">Who to call back, busiest hours, what callers ask for</span></span><Icon n="chev" s={18} /></Link>
+        <Link to="/me/phone/settings"><Icon n="gear" /><span className="list__main"><span className="list__t">Greeting, menu, hours and forwarding</span><span className="list__s">{`${s.hours.days.map((d) => DAY_NAMES[d].slice(0, 3)).join(' ')} · ${s.hours.start}–${s.hours.end}${s.menu.on ? ` · menu of ${s.menu.options.length}` : ''}${s.record ? ' · recording on' : ''}`}</span></span><Icon n="chev" s={18} /></Link>
       </nav>
+      <Plan line={line} onPaid={reload} />
       <p className="tiny" style={{ marginTop: 16 }}>Put this number on your page, receipts and WhatsApp profile. Calls are recorded only while recording is on, and callers hear that first.</p>
     </div>
   );
@@ -194,42 +197,99 @@ function CallDetail({ id }: { id: string }) {
 function Settings() {
   const { me, toast } = useApp();
   const { data: line, error, reload } = useLine();
-  const [s, setS] = useState<PhoneSettings | null>(null);
-  const [fwd, setFwd] = useState(['', '', '']);
-  useEffect(() => { if (line) { const x = phoneSettings(line.settings); setS(x); setFwd([0, 1, 2].map((i) => (x.forward[i] ? local(x.forward[i]) : ''))); } }, [line]);
+  if (!line) return <div className="screen"><Bar title="Line settings" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</div>;
+  return (
+    <div className="screen">
+      <Bar title="Line settings" />
+      <LineSettingsForm initial={line.settings} uploadAs={me.id} toast={toast} onSave={async (settings) => {
+        const r = await server<{ settings: PhoneSettings }>('phone', { a: 'save', settings });
+        toast('Saved. Your line uses it from the next call.');
+        return r.settings;
+      }} />
+    </div>
+  );
+}
+
+const blankOption = (taken: string[]): PhoneMenuOption => ({ key: String([1, 2, 3, 4, 5, 6, 7, 8, 9].find((k) => !taken.includes(String(k))) || 9), label: '', action: 'ring', forward: [], text: '' });
+
+/** Every setting of a line. Used by the member (Me → Business line) and by the team (Admin → Phone numbers).
+ *  uploadAs: the member whose folder audio goes into; without it, recorded audio can be kept or removed but not uploaded. */
+export function LineSettingsForm({ initial, onSave, uploadAs, toast }: { initial: PhoneLine['settings']; onSave: (s: PhoneSettings) => Promise<PhoneSettings>; uploadAs?: string; toast: (m: string) => void }) {
+  const [s, setS] = useState<PhoneSettings>(() => phoneSettings(initial));
+  const [fwd, setFwd] = useState(() => [0, 1, 2].map((i) => (s.forward[i] ? local(s.forward[i]) : '')));
   const { busy, err, run } = useAction();
   const [uploading, setUploading] = useState('');
   const greetRef = useRef<HTMLInputElement>(null), holdRef = useRef<HTMLInputElement>(null);
-  if (!line || !s) return <div className="screen"><Bar title="Line settings" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</div>;
   const set = (p: Partial<PhoneSettings>) => setS({ ...s, ...p });
+  const setMenu = (p: Partial<PhoneSettings['menu']>) => set({ menu: { ...s.menu, ...p } });
+  const setOpt = (i: number, p: Partial<PhoneMenuOption>) => setMenu({ options: s.menu.options.map((o, j) => (j === i ? { ...o, ...p } : o)) });
   const toggleDay = (d: number) => set({ hours: { ...s.hours, days: s.hours.days.includes(d) ? s.hours.days.filter((x) => x !== d) : [...s.hours.days, d].sort() } });
   const upload = (key: 'greeting_audio' | 'hold_music') => async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
-    if (!file) return;
+    if (!file || !uploadAs) return;
     if (!/^audio\/(mpeg|mp3|wav|x-wav)$/.test(file.type) || file.size > 5 * 1024 * 1024) return toast('Use an MP3 or WAV file up to 5 MB.');
     if (DEMO || !sb) return toast('Demo: audio uploads once the app is live.');
     setUploading(key);
     try {
-      const path = `${me.id}/phone/${key}-${Date.now()}.${file.type.includes('wav') ? 'wav' : 'mp3'}`;
+      const path = `${uploadAs}/phone/${key}-${Date.now()}.${file.type.includes('wav') ? 'wav' : 'mp3'}`;
       const { error: e2 } = await sb.storage.from('photos').upload(path, file, { contentType: file.type });
       if (e2) throw e2;
       set({ [key]: sb.storage.from('photos').getPublicUrl(path).data.publicUrl });
       toast('Uploaded. Save to use it.');
     } catch { toast('Upload failed. Please try again.'); } finally { setUploading(''); }
   };
+  const audioRow = (key: 'greeting_audio' | 'hold_music', ref: React.RefObject<HTMLInputElement | null>) => s[key]
+    ? <button className="btn btn--sm" onClick={() => set({ [key]: '' })}>Remove</button>
+    : uploadAs ? <><button className="btn btn--sm" disabled={!!uploading} onClick={() => ref.current?.click()}>{uploading === key ? 'Uploading' : 'Upload'}</button>
+      <input ref={ref} type="file" accept="audio/mpeg,audio/wav" hidden onChange={upload(key)} /></> : null;
   return (
-    <div className="screen">
-      <Bar title="Line settings" />
+    <>
       <p className="k">Caller greeting</p>
       <Field label="What callers hear first" hint="Read out in a clear voice. Or upload your own recording.">
         <textarea className="input" rows={3} maxLength={400} value={s.greeting} onChange={(e) => set({ greeting: e.target.value })} />
       </Field>
       <div className="pill-row">
         <span className="list__main"><span className="list__t">Recorded greeting</span><span className="list__s">{s.greeting_audio ? 'Your upload plays instead of the text' : 'None, the text above is read out'}</span></span>
-        {s.greeting_audio ? <button className="btn btn--sm" onClick={() => set({ greeting_audio: '' })}>Remove</button>
-          : <button className="btn btn--sm" disabled={!!uploading} onClick={() => greetRef.current?.click()}>{uploading === 'greeting_audio' ? 'Uploading' : 'Upload'}</button>}
-        <input ref={greetRef} type="file" accept="audio/mpeg,audio/wav" hidden onChange={upload('greeting_audio')} />
+        {audioRow('greeting_audio', greetRef)}
       </div>
+
+      <div className="pill-row" style={{ marginTop: 24 }}>
+        <span className="list__main"><span className="list__t">Caller menu</span><span className="list__s">“For sales, press 1.” Played after the greeting while you’re open. No key pressed rings your phones as usual.</span></span>
+        <Switch on={s.menu.on} onChange={(v) => setMenu({ on: v, options: v && !s.menu.options.length ? [{ ...blankOption([]), label: 'sales' }] : s.menu.options })} label="Caller menu" />
+      </div>
+      {s.menu.on && (
+        <div className="tile" style={{ marginTop: 8 }}>
+          {s.menu.options.map((o, i) => (
+            <div key={i} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 12, marginBottom: 12 }}>
+              <div className="grid2">
+                <Field label="Key">
+                  <select className="input" value={o.key} onChange={(e) => setOpt(i, { key: e.target.value })}>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => <option key={k} value={String(k)} disabled={String(k) !== o.key && s.menu.options.some((x) => x.key === String(k))}>{k}</option>)}
+                  </select>
+                </Field>
+                <Field label="Name"><input className="input" maxLength={60} placeholder="sales" value={o.label} onChange={(e) => setOpt(i, { label: e.target.value })} /></Field>
+              </div>
+              <div style={{ marginTop: 8 }}><Seg value={o.action} onChange={(v) => setOpt(i, { action: v })} options={[['ring', 'Ring a phone'], ['voicemail', 'Take a message'], ['info', 'Read out info']]} /></div>
+              {o.action === 'ring' && (
+                <Field label="Ring" hint={`Leave empty to ring your forwarding numbers. Up to 3, separated by commas.`}>
+                  <input className="input" type="tel" placeholder="0803 123 4567" value={o.forward.map(local).join(', ')}
+                    onChange={(e) => setOpt(i, { forward: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+                </Field>
+              )}
+              {o.action === 'info' && (
+                <Field label="Callers hear" hint="Then the menu plays again.">
+                  <textarea className="input" rows={2} maxLength={600} placeholder="We are at 12 Allen Avenue, Ikeja, open Monday to Saturday." value={o.text} onChange={(e) => setOpt(i, { text: e.target.value })} />
+                </Field>
+              )}
+              <button className="btn btn--sm" style={{ marginTop: 8 }} onClick={() => setMenu({ options: s.menu.options.filter((_, j) => j !== i) })}>Remove option {o.key}</button>
+            </div>
+          ))}
+          {s.menu.options.length < 9 && <button className="btn btn--sm" onClick={() => setMenu({ options: [...s.menu.options, blankOption(s.menu.options.map((o) => o.key))] })}><Icon n="plus" s={14} /> Add an option</button>}
+          <Field label="Menu prompt" hint={<>Leave empty and callers hear: “{menuPrompt({ ...s.menu, prompt: '' }) || 'For sales, press 1.'}”</>}>
+            <textarea className="input" rows={2} maxLength={400} value={s.menu.prompt} onChange={(e) => setMenu({ prompt: e.target.value })} />
+          </Field>
+        </div>
+      )}
 
       <p className="k" style={{ marginTop: 24 }}>Business hours</p>
       <div className="row-gap" style={{ marginTop: 8 }}>{DAY_NAMES.map((d, i) => <button key={d} className="chip" aria-pressed={s.hours.days.includes(i)} onClick={() => toggleDay(i)}>{d.slice(0, 3)}</button>)}</div>
@@ -241,74 +301,88 @@ function Settings() {
 
       <p className="k" style={{ marginTop: 24 }}>Forward calls to</p>
       {fwd.map((v, i) => (
-        <Field key={i} label={i === 0 ? 'Your phone' : `Another phone ${i}`}>
+        <Field key={i} label={i === 0 ? 'Main phone' : `Another phone ${i}`}>
           <input className="input" type="tel" inputMode="tel" placeholder="0803 123 4567" value={v} onChange={(e) => setFwd(fwd.map((x, j) => (j === i ? e.target.value : x)))} />
         </Field>
       ))}
       <div style={{ marginTop: 8 }}><Seg value={s.ring} onChange={(v) => set({ ring: v })} options={[['order', 'One after another'], ['together', 'All at once']]} /></div>
-      <p className="tiny" style={{ marginTop: 6 }}>Nigerian mobile numbers only. Calls show your business number, so you know it’s a customer.</p>
+      <p className="tiny" style={{ marginTop: 6 }}>Nigerian mobile numbers only. Calls show the business number, so you know it’s a customer.</p>
 
       <div className="list" style={{ marginTop: 20 }}>
         <div className="pill-row"><span className="list__main"><span className="list__t">Call queue</span><span className="list__s">When you’re on a call, the next caller holds instead of hearing busy</span></span><Switch on={s.queue} onChange={(v) => set({ queue: v })} label="Call queue" /></div>
         <div className="pill-row">
           <span className="list__main"><span className="list__t">Hold music</span><span className="list__s">{s.hold_music ? 'Your upload' : 'The standard tone'}</span></span>
-          {s.hold_music ? <button className="btn btn--sm" onClick={() => set({ hold_music: '' })}>Remove</button>
-            : <button className="btn btn--sm" disabled={!!uploading} onClick={() => holdRef.current?.click()}>{uploading === 'hold_music' ? 'Uploading' : 'Upload'}</button>}
-          <input ref={holdRef} type="file" accept="audio/mpeg,audio/wav" hidden onChange={upload('hold_music')} />
+          {audioRow('hold_music', holdRef)}
         </div>
         <div className="pill-row"><span className="list__main"><span className="list__t">Record calls</span><span className="list__s">Kept 90 days, with a transcript. Callers hear “This call may be recorded.”</span></span><Switch on={s.record} onChange={(v) => set({ record: v })} label="Record calls" /></div>
         <div className="pill-row"><span className="list__main"><span className="list__t">Voicemail</span><span className="list__s">When nobody answers or you’re closed. Up to 2 minutes</span></span><Switch on={s.voicemail} onChange={(v) => set({ voicemail: v })} label="Voicemail" /></div>
       </div>
 
       <button className="btn btn--fill btn--block" style={{ marginTop: 24 }} disabled={busy || !s.hours.days.length} onClick={() => run(async () => {
-        const r = await server<{ settings: PhoneSettings }>('phone', { a: 'save', settings: { ...s, forward: fwd.filter((x) => x.trim()) } });
-        setS(r.settings); toast('Saved. Your line uses it from the next call.');
+        const saved = await onSave({ ...s, forward: fwd.filter((x) => x.trim()), menu: { ...s.menu, options: s.menu.options.map((o) => ({ ...o, forward: o.forward.filter(Boolean) })) } });
+        setS(saved); setFwd([0, 1, 2].map((i) => (saved.forward[i] ? local(saved.forward[i]) : '')));
       })}>{busy ? 'Saving' : 'Save'}</button>
+      {err && <p className="err" role="alert">{err}</p>}
+    </>
+  );
+}
+
+type PlanInfo = { plan: PhonePlan; paid_until: string | null; suspended: boolean };
+
+/** Free month, then a monthly payment in coins. Shown on the line's home screen and when Smart Analytics is locked. */
+function Plan({ line, onPaid }: { line: PhoneLine; onPaid: () => unknown }) {
+  const { me, toast } = useApp();
+  const { data, reload } = useLoad(() => server<PlanInfo>('phone', { a: 'plan' }), [line.paid_until]);
+  const { data: coins, reload: reloadCoins } = useLoad(() => db.list<Coin>('coins', { limit: 2000 }));
+  const { busy, err, run } = useAction();
+  if (!data) return null;
+  const { plan } = data;
+  const balance = (coins || []).reduce((t, c) => t + c.amount, 0);
+  const until = data.paid_until ? Date.parse(data.paid_until) : 0;
+  const left = until ? Math.ceil((until - Date.now()) / 864e5) : 0;
+  const trial = !!me.phone_trial_at && until > 0 && until - Date.parse(me.phone_trial_at) <= (plan.trial_days + 1) * 864e5;
+  const renew = () => run(async () => {
+    await server('phone', { a: 'renew' });
+    await Promise.all([reload(), reloadCoins(), onPaid()]);
+    toast(`Paid. Your line is on for ${plan.days} more days.`);
+  });
+  const status = data.suspended ? 'Paused by the TSB team'
+    : left > 0 ? `${trial ? 'Free' : 'Paid'} until ${dayMonth(new Date(until).toISOString())} · ${left} ${left === 1 ? 'day' : 'days'} left`
+    : 'Not taking calls';
+  return (
+    <div className="tile" style={{ marginTop: 16 }}>
+      <div className="sec__h" style={{ margin: 0 }}><span className="k k--gold">Your plan</span><span className="tiny">{status}</span></div>
+      <p className="big amt" style={{ marginTop: 8 }}>{naira(plan.naira)}</p>
+      <p className="small">A month, paid with <GoldCoin s={14} /> {plan.coins.toLocaleString('en-NG')} coins for {plan.days} days. Includes every feature: greeting, menu, queue, recordings, transcripts, voicemail and Smart Analytics.</p>
+      {!data.suspended && (left <= 7 ? <>
+        <p className="small" style={{ marginTop: 10 }}>You have <b>{balance.toLocaleString('en-NG')}</b> coins.</p>
+        {balance >= plan.coins
+          ? <button className="btn btn--fill btn--block" style={{ marginTop: 12 }} disabled={busy} onClick={renew}>{busy ? 'One moment' : `Pay ${plan.coins.toLocaleString('en-NG')} coins`}</button>
+          : <Link to="/me/buy" className="btn btn--fill btn--block" style={{ marginTop: 12 }}>Buy {(plan.coins - balance).toLocaleString('en-NG')} more coins</Link>}
+      </> : <button className="btn btn--block" style={{ marginTop: 12 }} disabled={busy || balance < plan.coins} onClick={renew}>{balance >= plan.coins ? `Pay ahead: ${plan.coins.toLocaleString('en-NG')} coins` : `You have ${balance.toLocaleString('en-NG')} coins`}</button>)}
       {err && <p className="err" role="alert">{err}</p>}
     </div>
   );
 }
 
-type Analytics = { open: boolean; until: string | null; price: { coins: number; days: number }; stats?: PhoneStats; insights?: PhoneInsights | null; ai?: boolean; teaser?: { total: number; callBack: number; advice: number } };
+type Analytics = { open: boolean; until: string | null; stats?: PhoneStats; insights?: PhoneInsights | null; ai?: boolean; teaser?: { total: number; callBack: number; advice: number } };
 
 function Insights() {
-  const { me, toast } = useApp();
-  const r = useCoinRules(me.tier);
   const { data, error, reload } = useLoad(() => server<Analytics>('phone', { a: 'analytics' }));
-  const { data: coins, reload: reloadCoins } = useLoad(() => db.list<Coin>('coins', { limit: 2000 }));
-  const { busy, err, run } = useAction();
+  const { data: line, reload: reloadLine } = useLine();
   if (!data) return <div className="screen"><Bar title="Smart Analytics" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</div>;
-  const balance = (coins || []).reduce((s, c) => s + c.amount, 0);
-  const price = data.price.coins;
-  // What the price is worth in naira at the best bundle rate, so the member sees it as ₦30,000.
-  const best = Math.min(...[1, 2, 3, 4].map((n) => r.all[`bundle_${n}_naira` as keyof typeof r.all] / r.all[`bundle_${n}_coins` as keyof typeof r.all]).filter((x) => x > 0));
-  const left = data.until ? Math.ceil((Date.parse(data.until) - Date.now()) / 864e5) : 0;
-  const buy = () => run(async () => { await db.rpc('buy_phone_analytics'); await Promise.all([reload(), reloadCoins()]); toast(`Smart Analytics is on for ${data.price.days} more days.`); });
-  const Pay = (
-    <div className="tile" style={{ marginTop: 16 }}>
-      <p className="k k--gold">{data.open ? 'Keep it going' : left < 0 || data.until ? 'Your free month has ended' : 'Smart Analytics'}</p>
-      <p className="big amt" style={{ marginTop: 6 }}><GoldCoin s={28} />{price.toLocaleString('en-NG')}</p>
-      <p className="small">for {data.price.days} days · about {naira(Math.round((price * best) / 1000) * 1000)} in coins</p>
-      <p className="small" style={{ marginTop: 10 }}>You have <b>{balance.toLocaleString('en-NG')}</b> coins.</p>
-      {balance >= price
-        ? <button className="btn btn--fill btn--block" style={{ marginTop: 14 }} disabled={busy} onClick={buy}>{busy ? 'One moment' : `Pay ${price.toLocaleString('en-NG')} coins`}</button>
-        : <Link to="/me/buy" className="btn btn--fill btn--block" style={{ marginTop: 14 }}>Buy {(price - balance).toLocaleString('en-NG')} more coins</Link>}
-      {err && <p className="err" role="alert">{err}</p>}
-    </div>
-  );
-
   if (!data.open) {
     const t = data.teaser!;
     return (
       <div className="screen">
         <Bar title="Smart Analytics" />
-        <p className="small">Your calls keep working as normal. Smart Analytics turns them into decisions: who to call back first, the hours you miss most, when to stay open, and what callers keep asking for.</p>
+        <p className="small">Smart Analytics comes with your business line. Renew the line and it opens again: who to call back first, the hours you miss most, when to stay open, and what callers keep asking for.</p>
         <div className="tile" style={{ marginTop: 16, }}>
           <p className="k">Last 30 days</p>
           <p className="big" style={{ marginTop: 6 }}>{t.total} calls</p>
           <p className="small">{t.callBack} {t.callBack === 1 ? 'person is' : 'people are'} waiting for a call back · {t.advice} {t.advice === 1 ? 'recommendation' : 'recommendations'} ready</p>
         </div>
-        {Pay}
+        {line && <Plan line={line} onPaid={() => Promise.all([reload(), reloadLine()])} />}
       </div>
     );
   }
@@ -319,7 +393,7 @@ function Insights() {
   return (
     <div className="screen">
       <Bar title="Smart Analytics" />
-      <p className="small">{left <= 30 && left > 0 ? `${left} ${left === 1 ? 'day' : 'days'} left${me.phone_trial_at && Date.now() - Date.parse(me.phone_trial_at) < 31 * 864e5 ? ' in your free month' : ''}.` : ''} Last {st.days} days, in Lagos time.</p>
+      <p className="small">Last {st.days} days, in Lagos time. Included with your business line.</p>
 
       <div className="adm__stats" style={{ marginTop: 12 }}>
         <div className="tile stat"><b>{st.total}</b><span>Calls{st.trend !== null ? ` · ${st.trend >= 0 ? '+' : ''}${st.trend}%` : ''}</span></div>
@@ -376,7 +450,6 @@ function Insights() {
           <li><span className="list__main">People who called more than once</span><span className="list__end">{st.repeatCallers}</span></li>
         </ul>
       </section>
-      {left <= 7 && Pay}
     </div>
   );
 }
