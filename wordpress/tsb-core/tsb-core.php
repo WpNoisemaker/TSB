@@ -18,6 +18,7 @@ require __DIR__ . '/inc/order.php';
 require __DIR__ . '/inc/setup.php';
 require __DIR__ . '/inc/account.php';
 require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/editor.php';
 
 /**
  * The catalog: every price, pack size and delivery window the site and the app show.

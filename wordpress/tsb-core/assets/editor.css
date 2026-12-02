@@ -1,0 +1,24 @@
+/* On-page editor (administrators only) */
+.tsb-ed__pen { position: fixed; left: 16px; bottom: 16px; z-index: 99998; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #111; color: #fff; font: 600 14px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.tsb-editing .tsb-ed__pen { display: none; }
+.tsb-ed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99999; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #111; color: #fff; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
+.tsb-ed[hidden] { display: none; }
+.tsb-ed__btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tsb-ed button { min-height: 40px; padding: 0 14px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; font: 600 14px/1 system-ui, sans-serif; cursor: pointer; }
+.tsb-ed button[hidden] { display: none; }
+.tsb-ed .tsb-ed__save { background: #D8B76A; border-color: #D8B76A; color: #111; }
+.tsb-ed .tsb-ed__save:disabled { opacity: .6; cursor: default; }
+.tsb-editing body { padding-bottom: 96px; }
+.tsb-editing [data-tsb-edit] { outline: 1px dashed rgba(216,183,106,.9); outline-offset: 2px; cursor: text; }
+.tsb-editing [data-tsb-edit]:hover { outline-style: solid; }
+.tsb-editing [data-tsb-edit]:focus { outline: 2px solid #D8B76A; background: rgba(216,183,106,.12); }
+.tsb-editing [data-tsb-changed] { outline-color: #2f9e6d; }
+.tsb-editing img[data-tsb-img] { outline: 2px dashed rgba(216,183,106,.9); outline-offset: -2px; cursor: pointer; }
+.tsb-editing img[data-tsb-img]:hover { outline-style: solid; filter: brightness(.92); }
+.tsb-ed__link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex: 1 1 420px; }
+.tsb-ed__link[hidden] { display: none; }
+.tsb-ed__link label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.tsb-ed__link input[type=text] { width: min(340px, 60vw); min-height: 36px; padding: 0 10px; border: 1px solid rgba(255,255,255,.35); background: #222; color: #fff; font: 14px/1 system-ui, sans-serif; }
+.tsb-ed__lhint { flex-basis: 100%; color: rgba(255,255,255,.6); font-size: 12px; }
+.tsb-editing a[data-tsb-href]:not([data-tsb-edit]) { outline: 1px dotted rgba(216,183,106,.9); outline-offset: 2px; }
+.tsb-editing [data-tsb-href-changed] { box-shadow: 0 2px 0 #2f9e6d; }
