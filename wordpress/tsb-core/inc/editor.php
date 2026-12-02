@@ -2,7 +2,7 @@
 /**
  * Edit the website on the page. Signed in as an administrator, press "Edit this page" (top bar, or the
  * pencil button at the bottom left), click any text to change it, click any image to swap it from the
- * Media Library, then Save. Visitors get the changed page straight from the server: no flash, and
+ * Media Library, click a link or button to change where it goes, then Save. Visitors get the changed page straight from the server: no flash, and
  * search engines see it too.
  *
  * How it works: the finished HTML of each page passes through tsb_edit_filter(). Every element that
@@ -63,6 +63,19 @@ function tsb_edit_img_key( string $src ): string {
 	return 'img-' . substr( md5( html_entity_decode( $src ) ), 0, 12 );
 }
 
+/** A link's key: every link on the page (or in the header and footer) going to the same address shares it. */
+function tsb_edit_href_key( string $href ): string {
+	return 'href-' . substr( md5( html_entity_decode( $href ) ), 0, 12 );
+}
+
+/** An attribute's value from an opening tag, or null. */
+function tsb_edit_attr( string $open, string $name ): ?string {
+	if ( ! preg_match( '~\s' . $name . '\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))~i', $open, $m ) ) {
+		return null;
+	}
+	return ( $m[2] ?? '' ) . ( $m[3] ?? '' ) . ( $m[4] ?? '' );
+}
+
 /**
  * Finds the editable elements and images in a page. Returns a list of
  * [type, key, open_start, open_end, inner_start, inner_end, scope] with byte offsets into $html.
@@ -118,6 +131,12 @@ function tsb_edit_scan( string $html ): array {
 				$s       = '' !== ( $src[2] ?? '' ) ? $src[2] : ( $src[3] ?? '' );
 				$found[] = array( 'img', tsb_edit_img_key( $s ), $start, $open_end, 0, 0, $region ? '*' : 'page' );
 			}
+			if ( 'a' === $tag && $body && ! $skip ) {
+				$href = tsb_edit_attr( $t[0], 'href' );
+				if ( null !== $href && '' !== $href && ! str_starts_with( $href, '#' ) ) {
+					$found[] = array( 'href', tsb_edit_href_key( $href ), $start, $open_end, 0, 0, $region ? '*' : 'page' );
+				}
+			}
 			if ( in_array( $tag, TSB_EDIT_VOID, true ) || str_ends_with( rtrim( $t[0], '>' ), '/' ) ) {
 				if ( $stack && ! isset( $inline[ $tag ] ) ) {
 					$stack[ count( $stack ) - 1 ][4] = true;
@@ -153,7 +172,7 @@ function tsb_edit_scan( string $html ): array {
 				$inner = substr( $html, $el[2], $inner_end - $el[2] );
 				if ( '' !== trim( html_entity_decode( wp_strip_all_tags( preg_replace( TSB_EDIT_ATOM, '', $inner ) ) ), " \t\n\r\0\x0B\xC2\xA0" ) ) {
 					// Inner editable elements are dropped: the outermost one wins.
-					$found = array_values( array_filter( $found, fn( $f ) => 'img' === $f[0] || $f[2] < $el[1] || $f[2] >= $inner_end ) );
+					$found = array_values( array_filter( $found, fn( $f ) => 'text' !== $f[0] || $f[2] < $el[1] || $f[2] >= $inner_end ) );
 					$found[] = array( 'text', tsb_edit_key( $el[0], $inner ), $el[1], $el[2], $el[2], $inner_end, $region ? '*' : 'page' );
 				}
 			}
@@ -185,6 +204,47 @@ function tsb_edit_img_tag( string $open, string $key, string $scope, ?array $edi
 	return $open;
 }
 
+/** One <a> tag pointing where it was changed to, and marked for the editor. */
+function tsb_edit_href_tag( string $open, string $key, string $scope, ?array $edit, bool $editing ): string {
+	if ( $edit && ! empty( $edit['href'] ) ) {
+		$open = (string) preg_replace( '~(\shref\s*=\s*)("[^"]*"|\'[^\']*\'|[^\s>]+)~i', '${1}"' . esc_url( $edit['href'] ) . '"', $open, 1 );
+		if ( isset( $edit['blank'] ) ) {
+			$open = (string) preg_replace( '~\s(target|rel)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $open );
+			if ( $edit['blank'] ) {
+				$open = (string) preg_replace( '~^<a\b~i', '<a target="_blank" rel="noopener"', $open );
+			}
+		}
+	}
+	if ( $editing ) {
+		$open = (string) preg_replace( '~^<a\b~i', sprintf( '<a data-tsb-href="%s" data-tsb-href-scope="%s"%s', esc_attr( $key ), esc_attr( $scope ), $edit ? ' data-tsb-href-changed' : '' ), $open );
+	}
+	return $open;
+}
+
+/** Links and images inside an editable text element: handled with its text. */
+function tsb_edit_inner_tags( string $inner, string $scope, callable $pick, bool $editing ): string {
+	return (string) preg_replace_callback(
+		'~<(img|a)\b[^>]*>~i',
+		function ( $m ) use ( $pick, $scope, $editing ) {
+			if ( 'a' === strtolower( $m[1] ) ) {
+				$href = tsb_edit_attr( $m[0], 'href' );
+				if ( null === $href || '' === $href || str_starts_with( $href, '#' ) ) {
+					return $m[0];
+				}
+				$k = tsb_edit_href_key( $href );
+				return tsb_edit_href_tag( $m[0], $k, $scope, $pick( $k ), $editing );
+			}
+			$src = tsb_edit_attr( $m[0], 'src' );
+			if ( null === $src ) {
+				return $m[0];
+			}
+			$k = tsb_edit_img_key( $src );
+			return tsb_edit_img_tag( $m[0], $k, $scope, $pick( $k ), $editing );
+		},
+		$inner
+	);
+}
+
 /** Applies saved edits to a finished page, and marks editable elements for the editor. */
 function tsb_edit_filter( string $html ): string {
 	if ( ! str_contains( $html, '<body' ) ) {
@@ -201,29 +261,29 @@ function tsb_edit_filter( string $html ): string {
 	$pick  = fn( string $key ) => $page[ $key ] ?? $site[ $key ] ?? null;
 	$found = tsb_edit_scan( $html );
 	$texts = array_filter( $found, fn( $f ) => 'text' === $f[0] );
-	// Images inside an editable text element are handled with its text, so the offsets stay right.
-	$found = array_filter( $found, fn( $f ) => 'text' === $f[0] || ! array_filter( $texts, fn( $t ) => $f[2] >= $t[4] && $f[2] < $t[5] ) );
+	// Images and links inside an editable text element, or a link that is one, are handled with its text,
+	// so the offsets stay right.
+	$found = array_filter( $found, fn( $f ) => 'text' === $f[0] || ! array_filter( $texts, fn( $t ) => ( $f[2] >= $t[4] && $f[2] < $t[5] ) || $f[2] === $t[2] ) );
 	// Back to front, so the offsets still hold.
 	usort( $found, fn( $a, $b ) => $b[2] <=> $a[2] );
 	foreach ( $found as $f ) {
 		list( $type, $key, $open_start, $open_end, $inner_start, $inner_end, $scope ) = $f;
 		$edit = $pick( $key );
 		$open = substr( $html, $open_start, $open_end - $open_start );
-		if ( 'img' === $type ) {
-			$html = substr_replace( $html, tsb_edit_img_tag( $open, $key, $scope, $edit, $editing ), $open_start, $open_end - $open_start );
+		if ( 'img' === $type || 'href' === $type ) {
+			$tag  = 'img' === $type ? tsb_edit_img_tag( $open, $key, $scope, $edit, $editing ) : tsb_edit_href_tag( $open, $key, $scope, $edit, $editing );
+			$html = substr_replace( $html, $tag, $open_start, $open_end - $open_start );
 			continue;
 		}
-		$inner = (string) preg_replace_callback(
-			'~<img\b[^>]*>~i',
-			function ( $m ) use ( $pick, $scope, $editing ) {
-				if ( ! preg_match( '~\ssrc\s*=\s*("([^"]*)"|\'([^\']*)\')~i', $m[0], $src ) ) {
-					return $m[0];
-				}
-				$k = tsb_edit_img_key( '' !== ( $src[2] ?? '' ) ? $src[2] : ( $src[3] ?? '' ) );
-				return tsb_edit_img_tag( $m[0], $k, $scope, $pick( $k ), $editing );
-			},
-			substr( $html, $inner_start, $inner_end - $inner_start )
-		);
+		// A link that is itself the text element: its address can change too.
+		if ( preg_match( '~^<a\b~i', $open ) ) {
+			$href = tsb_edit_attr( $open, 'href' );
+			if ( null !== $href && '' !== $href && ! str_starts_with( $href, '#' ) ) {
+				$hk   = tsb_edit_href_key( $href );
+				$open = tsb_edit_href_tag( $open, $hk, $scope, $pick( $hk ), $editing );
+			}
+		}
+		$inner = tsb_edit_inner_tags( substr( $html, $inner_start, $inner_end - $inner_start ), $scope, $pick, $editing );
 		if ( $edit && isset( $edit['html'] ) ) {
 			$inner = tsb_edit_restore_atoms( (string) $edit['html'], $inner );
 		}
@@ -302,7 +362,7 @@ function tsb_edit_clean_html( string $html ): string {
 		'br'     => array(),
 		'small'  => array( 'class' => true ),
 		'span'   => array( 'class' => true ),
-		'a'      => array( 'href' => true, 'class' => true, 'target' => true, 'rel' => true ),
+		'a'      => array( 'href' => true, 'class' => true, 'target' => true, 'rel' => true, 'aria-label' => true, 'title' => true ),
 		'sup'    => array(),
 		'sub'    => array(),
 	);
@@ -331,7 +391,19 @@ function tsb_rest_edits( WP_REST_Request $req ) {
 			++$saved;
 			continue;
 		}
-		if ( str_starts_with( $key, 'img-' ) ) {
+		if ( str_starts_with( $key, 'href-' ) ) {
+			$href = trim( (string) ( $it['href'] ?? '' ) );
+			if ( str_starts_with( $href, '/' ) && ! str_starts_with( $href, '//' ) ) {
+				$href = home_url( $href ); // "/cards/" means a page on this site, wherever WordPress is installed.
+			} elseif ( '' !== $href && ! preg_match( '~^(https?:|mailto:|tel:|#)~i', $href ) ) {
+				$href = 'https://' . $href;
+			}
+			$href = esc_url_raw( $href, array( 'http', 'https', 'mailto', 'tel' ) );
+			if ( ! $href ) {
+				continue;
+			}
+			$all[ $scope ][ $key ] = array( 'href' => $href, 'blank' => ! empty( $it['blank'] ) );
+		} elseif ( str_starts_with( $key, 'img-' ) ) {
 			$src = esc_url_raw( (string) ( $it['src'] ?? '' ) );
 			if ( ! $src ) {
 				continue;
@@ -382,7 +454,7 @@ add_action(
 function tsb_edits_page(): void {
 	$all = tsb_edits();
 	echo '<div class="wrap"><h1>Page edits</h1>';
-	echo '<p>To change text or an image, open the page on the website while signed in and press <b>Edit this page</b> in the top bar. This list shows what has been changed, and lets you undo it.</p>';
+	echo '<p>To change text, an image, or where a link or button goes, open the page on the website while signed in and press <b>Edit this page</b> in the top bar. This list shows what has been changed, and lets you undo it.</p>';
 	if ( isset( $_GET['done'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 		echo '<div class="notice notice-success"><p>Undone.</p></div>';
 	}
@@ -393,10 +465,10 @@ function tsb_edits_page(): void {
 	foreach ( $all as $path => $items ) {
 		printf( '<h2>%s</h2><table class="widefat striped"><tbody>', '*' === $path ? 'Every page (header and footer)' : '<a href="' . esc_url( home_url( $path ) ) . '" target="_blank">' . esc_html( $path ) . '</a>' );
 		foreach ( (array) $items as $key => $e ) {
-			$what = isset( $e['src'] ) ? '<img src="' . esc_url( $e['src'] ) . '" style="max-height:40px;vertical-align:middle"> ' . esc_html( $e['alt'] ?? '' ) : esc_html( wp_strip_all_tags( preg_replace( '~\{\{tsb:\d+\}\}~', '', (string) ( $e['html'] ?? '' ) ) ) );
+			$what = isset( $e['href'] ) ? 'Link now goes to <a href="' . esc_url( $e['href'] ) . '" target="_blank">' . esc_html( $e['href'] ) . '</a>' : ( isset( $e['src'] ) ? '<img src="' . esc_url( $e['src'] ) . '" style="max-height:40px;vertical-align:middle"> ' . esc_html( $e['alt'] ?? '' ) : esc_html( wp_strip_all_tags( preg_replace( '~\{\{tsb:\d+\}\}~', '', (string) ( $e['html'] ?? '' ) ) ) ) );
 			printf(
 				'<tr><td style="width:140px"><code>%s</code></td><td>%s</td><td style="width:90px"><form method="post" action="%s">%s<input type="hidden" name="action" value="tsb_edit_undo"><input type="hidden" name="path" value="%s"><input type="hidden" name="key" value="%s"><button class="button">Undo</button></form></td></tr>',
-				esc_html( strtok( $key, '-' ) ),
+				esc_html( array( 'href' => 'link', 'img' => 'image' )[ strtok( $key, '-' ) ] ?? 'text' ),
 				$what, // phpcs:ignore -- escaped above
 				esc_url( admin_url( 'admin-post.php' ) ),
 				wp_nonce_field( 'tsb_edit_undo', '_wpnonce', true, false ), // phpcs:ignore
