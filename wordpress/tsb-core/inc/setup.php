@@ -31,6 +31,7 @@ function tsb_setup(): void {
 		'affiliates' => array( 'Affiliates', '' ),
 		'blog'       => array( 'Business news', '' ),
 		'how-it-works'  => array( 'How it works', '' ),
+		'business-phone' => array( 'Business Phone System', '' ),
 		'cases'         => array( 'Cases', '' ),
 		'community'     => array( 'Community', '' ),
 		'the-corner'    => array( 'The Corner', '' ),

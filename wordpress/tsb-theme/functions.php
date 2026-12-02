@@ -28,6 +28,12 @@ add_action(
 		}
 		wp_enqueue_style( 'tsb', get_theme_file_uri( 'assets/css/main.css' ), array(), $v( 'assets/css/main.css' ) );
 		wp_enqueue_script( 'tsb', get_theme_file_uri( 'assets/js/main.js' ), array(), $v( 'assets/js/main.js' ), array( 'strategy' => 'defer' ) );
+		// The design's standalone pages and the moving illustrations (How it works, Business phone).
+		wp_enqueue_style( 'tsb-pages', get_theme_file_uri( 'assets/css/pages.css' ), array( 'tsb' ), $v( 'assets/css/pages.css' ) );
+		if ( is_page( array( 'how-it-works', 'business-phone', 'community' ) ) ) {
+			wp_enqueue_style( 'tsb-scenes', get_theme_file_uri( 'assets/css/scenes.css' ), array( 'tsb-pages' ), $v( 'assets/css/scenes.css' ) );
+			wp_enqueue_script( 'tsb-scenes', get_theme_file_uri( 'assets/js/scenes.js' ), array(), $v( 'assets/js/scenes.js' ), array( 'strategy' => 'defer' ) );
+		}
 
 		if ( is_page( 'order' ) ) {
 			wp_enqueue_script( 'tsb-order', get_theme_file_uri( 'assets/js/order.js' ), array(), $v( 'assets/js/order.js' ), array( 'strategy' => 'defer' ) );
@@ -237,6 +243,23 @@ function tsb_icon( string $name, int $size = 18 ): string {
 		'link'     => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 		'menu'     => '<path d="M4 7h16M4 12h16M4 17h16"/>',
 		'chevron-down' => '<path d="M5 9l7 7 7-7"/>',
+		'chevron'  => '<path d="M9 5l7 7-7 7"/>',
+		'phone'    => '<path d="M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3L20 15.5V19a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+		'heart'    => '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+		'chat'     => '<path d="M4 5h16v11H9l-5 4z"/>',
+		'share'    => '<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 13v7h14v-7"/>',
+		'mic'      => '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+		'chart'    => '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+		'pin'      => '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+		'play'     => '<path d="M8 5.5v13l10.5-6.5z"/>',
+		'clock'    => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+		'music'    => '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+		'text'     => '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+		'eye'      => '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+		'save'     => '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5M17.5 14v6M14.5 17h6"/>',
+		'instagram' => '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>',
+		'tiktok'   => '<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5M14 4c.4 2.6 2.2 4.2 5 4.5"/>',
+		'x-logo'   => '<path d="M4.5 4.5l15 15M19.5 4.5l-6.2 6.6M10.7 12.9L4.5 19.5"/>',
 	);
 	return sprintf(
 		'<svg class="icon" width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%2$s</svg>',
@@ -264,6 +287,7 @@ function tsb_menu_main(): array {
 		),
 		array( 'label' => 'How it works', 'url' => tsb_url( 'how-it-works' ), 'on' => is_page( 'how-it-works' ) ),
 		array( 'label' => 'The app', 'url' => tsb_url( 'app' ), 'on' => is_page( 'app' ) || is_page( 'email' ) ),
+		array( 'label' => 'Business phone', 'url' => tsb_url( 'business-phone' ), 'on' => is_page( 'business-phone' ) ),
 		array( 'label' => 'Cases', 'url' => tsb_url( 'cases' ), 'on' => is_page( 'cases' ) ),
 		array( 'label' => 'Business news', 'url' => tsb_url( 'blog' ), 'on' => $news && ! tsb_is_corner() ),
 	);
@@ -292,6 +316,23 @@ function tsb_section_head( string $label, string $title, string $lede = '' ): vo
 		wp_kses_post( $title ),
 		$lede ? '<p class="lede">' . wp_kses_post( $lede ) . '</p>' : ''
 	);
+}
+
+/** A setting from TSB Core as a number, with a fallback for an older plugin. */
+function tsb_num( string $key, int $fallback ): int {
+	$s = function_exists( 'tsb_settings' ) ? tsb_settings() : array();
+	return isset( $s[ $key ] ) && (int) $s[ $key ] > 0 ? (int) $s[ $key ] : $fallback;
+}
+
+/** Social profiles for the footer: [icon, label, url]. Empty URLs are left out. */
+function tsb_socials(): array {
+	$s   = function_exists( 'tsb_settings' ) ? tsb_settings() : array();
+	$all = array(
+		array( 'instagram', 'Instagram', $s['instagram_url'] ?? 'https://www.instagram.com/tsbcard' ),
+		array( 'tiktok', 'TikTok', $s['tiktok_url'] ?? 'https://www.tiktok.com/@tsbcard' ),
+		array( 'x-logo', 'X', $s['x_url'] ?? 'https://x.com/tsbcard' ),
+	);
+	return array_values( array_filter( $all, fn( $a ) => '' !== (string) $a[2] ) );
 }
 
 /** "4 min read", from the post's word count. */
@@ -324,4 +365,16 @@ add_action(
 		}
 	},
 	5
+);
+
+/** Pages built from the design's standalone page template (TSBSitePages) get the "dp" body class. */
+add_filter(
+	'body_class',
+	function ( array $c ): array {
+		$slugs = array( 'how-it-works', 'business-phone', 'cases', 'community', 'the-corner', 'about', 'pr-services', 'delivery', 'ordering-more', 'cards', 'app', 'email', 'privacy', 'terms', 'affiliates' );
+		if ( is_page( $slugs ) || is_home() || is_category() ) {
+			$c[] = 'dp';
+		}
+		return $c;
+	}
 );

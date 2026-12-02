@@ -16,6 +16,12 @@ function tsb_setting_fields(): array {
 			'premium_reorder'  => array( 'Premium reorder price', 280000 ),
 			'upgrade_credit'   => array( 'Pro credit when upgrading to Premium', 50000 ),
 		),
+		'Business phone (Premium)'     => array(
+			'phone_analytics_naira' => array( 'Smart Analytics after the free month, per 30 days (naira, paid in coins)', 30000 ),
+			'phone_analytics_coins' => array( 'Smart Analytics in coins per 30 days (the same as phone_analytics_coins in the app)', 6750 ),
+			'phone_trial_days'      => array( 'Smart Analytics free days', 30 ),
+			'phone_recording_days'  => array( 'Days recordings are kept', 90 ),
+		),
 		'Affiliates'                   => array(
 			'affiliate_rate'   => array( 'Commission on each paid order (%)', 10 ),
 		),
@@ -31,6 +37,9 @@ function tsb_setting_fields(): array {
 			'play_store_url'   => array( 'Google Play link (optional)', '' ),
 			'whatsapp'         => array( 'WhatsApp number', '+2349039498519' ),
 			'email_domain'     => array( 'Pro email domain', 'tsbcard.ng' ),
+			'instagram_url'    => array( 'Instagram', 'https://www.instagram.com/tsbcard' ),
+			'tiktok_url'       => array( 'TikTok', 'https://www.tiktok.com/@tsbcard' ),
+			'x_url'            => array( 'X (Twitter)', 'https://x.com/tsbcard' ),
 			'adobe_kit'        => array( 'Adobe Fonts kit ID for Halyard Display (optional)', '' ),
 		),
 		'App connection'               => array(
