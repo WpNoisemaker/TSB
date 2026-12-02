@@ -1,6 +1,6 @@
 // J1–J3, D3–D4, K4: you, coins and status, email, booking page, notifications, website sign-in, sign out.
 import { useCoinRules } from '../lib/economy';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { auth, db, server, DEMO, WP_URL } from '../lib/data';
 import type { Bundle, Coin, Note, Profile } from '../lib/types';
@@ -8,9 +8,12 @@ import { ago, dayMonth, initials, lagosToday, naira } from '../lib/format';
 import { Bar, CoinStack, CountUp, GoldCoin, Empty, ErrorNote, Field, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
 import { Scanner } from '../ui/Scanner';
 
+const Phone = lazy(() => import('./Phone'));
+
 export default function Me() {
   const { pathname } = useLocation();
   const m = (p: string) => matchPath(p, pathname);
+  if (pathname.startsWith('/me/phone')) return <Suspense fallback={<Skeleton />}><Phone /></Suspense>;
   if (m('/me/profile')) return <ProfileEdit />;
   if (m('/me/email')) return <Email />;
   if (m('/me/meetings')) return <BookingPage />;
@@ -69,6 +72,7 @@ function Hub() {
         {([
           ['/private', 'lock', 'Private space', 'Mood, journal and therapy. Kept apart from everything else'],
           ['/money', 'wallet', 'Money', 'Spending envelopes, savings goal, bill reminders'],
+          ['/me/phone', 'phone', 'Business line', me.tier === 'premium' ? 'Your number, calls, voicemail and Smart Analytics' : 'Premium: your own business number'],
           ['/me/email', 'mail', 'Email', me.tier === 'premium' ? (me.mailbox ? me.mailbox.address : 'Connect your own mailbox') : `${me.email_handle}@tsbcard.ng`],
           ['/me/meetings', 'cal', 'Booking page', 'Hours, lengths, Meet and Zoom links'],
           ['/me/accounts', 'link', 'Connected accounts', 'Google Calendar and Meet, Zoom, WhatsApp'],

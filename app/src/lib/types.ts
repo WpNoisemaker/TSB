@@ -8,7 +8,7 @@ export type Profile = {
   brand: { bg?: string; fg?: string; accent?: string; font?: string } | null;
   pseudonym: string; notify: { visits: 'hourly' | 'daily' | 'off'; emails: boolean; meetings: boolean; briefing: boolean; quiet?: boolean };
   therapy_minutes: number; is_therapist: boolean; vault: { salt: string; iv: string; check: string } | null;
-  last_claim: string | null; streak: number; created_at: string;
+  last_claim: string | null; streak: number; created_at: string; phone_trial_at?: string | null;
 };
 
 export type PageContent = {
@@ -66,3 +66,18 @@ export type Therapist = { id: string; name: string; credentials: string; bio: st
 export type TherapySession = { id: string; client: string; therapist: string; starts_at: string; minutes: number; status: 'booked' | 'cancelled' };
 export type TherapyMessage = { id: number; session_id: string; sender: string; body: string; created_at: string };
 export type Bundle = { id: string; coins: number; naira: number; popular?: boolean };
+
+// Premium business line.
+export type PhoneSettings = {
+  greeting: string; greeting_audio: string; hours: { days: number[]; start: string; end: string }; closed_message: string;
+  forward: string[]; ring: 'together' | 'order'; record: boolean; voicemail: boolean; queue: boolean; hold_music: string;
+};
+export type PhoneLine = { id: string; number: string; settings: Partial<PhoneSettings>; assigned_at: string | null; analytics_until: string | null; insights: PhoneInsights | null };
+export type PhoneInsights = { at: string; headline: string; topics: { topic: string; calls: number }[]; actions: string[] };
+export type Call = {
+  id: string; line_id: string | null; direction: 'in' | 'out'; caller: string; route: string;
+  status: 'live' | 'answered' | 'missed' | 'voicemail' | 'closed'; outside_hours: boolean;
+  started_at: string; ended_at: string | null; seconds: number; talk_seconds: number; wait_seconds: number; answered_by: string;
+  recording_kind: '' | 'call' | 'voicemail'; recording_gone: boolean; transcript: string; transcript_status: '' | 'pending' | 'done' | 'failed' | 'off';
+  read_at: string | null; created_at: string;
+};

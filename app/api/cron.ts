@@ -1,6 +1,8 @@
-// Daily at 06:30 UTC (07:30 in Lagos): yesterday's card-visit digest, bill reminders, and the morning briefing.
+// Daily at 06:30 UTC (07:30 in Lagos): yesterday's card-visit digest, bill reminders, the morning briefing,
+// and the business line's housekeeping (recordings past 90 days, unfinished transcripts, Smart Analytics reminders).
 import type { VercelRequest } from '@vercel/node';
 import { db, env, handle, HttpError, notify } from '../server/lib.js';
+import { expireRecordings, processPending } from '../server/phone.js';
 
 export default handle(async (req: VercelRequest) => {
   if (!env.cronSecret || req.headers.authorization !== `Bearer ${env.cronSecret}`) throw new HttpError(401, 'Not allowed');
@@ -21,5 +23,14 @@ export default handle(async (req: VercelRequest) => {
     for (const b of (bills || []).filter((x) => x.owner === p.id)) { await notify(p.id, 'private', `${b.name} is due ${b.due_day === day ? 'today' : 'tomorrow'}.`, '/me/money'); sent++; }
     if (p.notify?.briefing !== false) await notify(p.id, 'briefing', 'Your morning briefing is ready.', '/discover');
   }
-  return { ok: true, sent };
+  // Business line.
+  const expired = await expireRecordings().catch((e) => { console.error('expire', e); return 0; });
+  const processed = await processPending(undefined, 10).catch(() => 0);
+  const { data: lines } = await db().from('phone_lines').select('owner, analytics_until').not('owner', 'is', null).not('analytics_until', 'is', null);
+  for (const l of lines || []) {
+    const left = Math.ceil((Date.parse(l.analytics_until) - Date.now()) / 864e5);
+    if (left === 3) { await notify(l.owner, 'phone', 'Smart Analytics ends in 3 days. Keep it with coins from Phone → Analytics.', '/me/phone/insights'); sent++; }
+    if (left === 0) { await notify(l.owner, 'phone', 'Smart Analytics has ended. Your calls, recordings and voicemail carry on as normal.', '/me/phone/insights'); sent++; }
+  }
+  return { ok: true, sent, expired, processed };
 });

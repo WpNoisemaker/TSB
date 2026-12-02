@@ -13,14 +13,14 @@ type Me = { email: string; name: string; role: string; screens: string[]; wpAdmi
 const api = <T = Row,>(a: string, body: Row = {}) => server<T>('admin', { a, ...body });
 
 const SCREENS: Record<string, [string, string]> = {
-  overview: ['Overview', 'chart'], users: ['Users & cards', 'people'], content: ['Content', 'book'], coins: ['Coins', 'wallet'],
+  overview: ['Overview', 'chart'], users: ['Users & cards', 'people'], phone: ['Phone numbers', 'phone'], content: ['Content', 'book'], coins: ['Coins', 'wallet'],
   therapy: ['Therapy', 'heart'], community: ['Community', 'flag'], affiliates: ['Affiliates', 'link'], team: ['Team', 'lock'],
 };
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', content: 'Content', support: 'Support', finance: 'Finance' };
 const ROLE_HELP: Record<string, string> = {
   admin: 'Everything except Team',
   content: 'Content and Community',
-  support: 'Users & cards, Therapy and Community',
+  support: 'Users & cards, Phone numbers, Therapy and Community',
   finance: 'Coins and Affiliates',
 };
 const PACK_STATUSES = ['ordered', 'proof', 'approved', 'printing', 'shipped', 'delivered', 'active', 'cancelled'];
@@ -90,6 +90,7 @@ export default function Admin() {
           <Route path="overview" element={<Overview />} />
           {can('users') && <Route path="users" element={<Users />} />}
           {can('users') && <Route path="users/:id" element={<UserDetail toast={show} />} />}
+          {can('phone') && <Route path="phone" element={<PhoneNumbers toast={show} />} />}
           {can('content') && <Route path="content" element={<Content toast={show} />} />}
           {can('coins') && <Route path="coins" element={<Coins toast={show} />} />}
           {can('therapy') && <Route path="therapy" element={<Therapy toast={show} />} />}
@@ -420,6 +421,91 @@ function Coins({ toast }: Toast) {
           </ul>
         </section>
       </>}
+    </>
+  );
+}
+
+// ---------- Business phone numbers ----------
+const localNo = (n: string) => { const d = n.replace(/^\+234/, '0'); return d.length === 11 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : n; };
+function PhoneNumbers({ toast }: Toast) {
+  const { data, error, reload } = useLoad(() => api('phone'));
+  const [nums, setNums] = useState('');
+  const [label, setLabel] = useState('');
+  const [assign, setAssign] = useState<Row | null>(null);
+  const [who, setWho] = useState<Row | null>(null);
+  const { busy, err, run } = useAction();
+  const r = useCoinRules('premium');
+  const k = data?.keys;
+  const free = (data?.lines || []).filter((l: Row) => !l.owner).length;
+  return (
+    <>
+      <Head title="Phone numbers" sub="Business numbers for Premium members. Buy numbers on Africa’s Talking, add them here, then assign one to a member." />
+      {k && (!k.webhook || !k.transcripts) && (
+        <div className="tile" style={{ marginBottom: 16 }}>
+          <p className="k">Set-up</p>
+          <ul className="list" style={{ marginTop: 6 }}>
+            {([['webhook', 'Calls (PHONE_WEBHOOK_KEY)'], ['callback', 'Call back from the app (AT_USERNAME, AT_API_KEY)'], ['transcripts', 'Transcripts (OPENAI_API_KEY)'], ['insights', 'What callers want, in Smart Analytics (ANTHROPIC_API_KEY)']] as const).map(([key, t]) => (
+              <li key={key}><Icon n={k[key] ? 'check' : 'close'} s={16} /><span className="list__main">{t}</span><span className="list__end">{k[key] ? 'On' : 'Not set'}</span></li>
+            ))}
+          </ul>
+          <p className="tiny" style={{ marginTop: 8 }}>Add the keys in Vercel → Settings → Environment Variables, then redeploy. Steps are in HOSTING.md.</p>
+        </div>
+      )}
+      {data?.callbackUrl && <p className="small" style={{ marginBottom: 16 }}>Callback URL for every number in Africa’s Talking (Voice → Phone numbers → Callback):<br /><code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{data.callbackUrl}</code></p>}
+
+      <div className="tile">
+        <div className="grid2">
+          <Field label="Numbers you bought" hint="One or more, separated by commas."><input value={nums} placeholder="+2342013308812" onChange={(e) => setNums(e.target.value)} /></Field>
+          <Field label="Note for the team"><input value={label} placeholder="Lagos landline, Dec 2026" onChange={(e) => setLabel(e.target.value)} /></Field>
+        </div>
+        <button className="btn btn--fill" style={{ marginTop: 14 }} disabled={busy || !nums.trim()} onClick={() => run(async () => {
+          const x = await api('phone-add', { numbers: nums, label }); toast(`Added ${x.added} ${x.added === 1 ? 'number' : 'numbers'}.`); setNums(''); await reload();
+        })}>Add to the pool</button>
+        {err && !assign && <p className="err" role="alert">{err}</p>}
+      </div>
+
+      {error && <ErrorNote error={error} retry={reload} />}
+      {!data && !error && <Skeleton />}
+      {data && (
+        <section className="sec">
+          <div className="sec__h"><span className="k">{data.lines.length} numbers · {free} free</span><span className="tiny">Use this month</span></div>
+          {data.lines.length ? (
+            <div className="list">
+              {data.lines.map((l: Row) => (
+                <div key={l.id} className="pill-row" style={{ flexWrap: 'wrap', padding: '12px 0' }}>
+                  <span style={{ flex: 1, minWidth: 220 }}>
+                    <b>{localNo(l.number)}</b>{l.label && <span className="tiny"> · {l.label}</span>}<br />
+                    {l.member
+                      ? <span className="tiny"><Link className="u" to={`/admin/users/${l.owner}`}>{l.member.name}</Link>{l.member.tier !== 'premium' && <span className="adm__tag">Not Premium: calls are refused</span>} · since {ago(l.assigned_at)} · analytics {l.analytics_until && Date.parse(l.analytics_until) > Date.now() ? `until ${when(l.analytics_until)}` : 'off'}</span>
+                      : <span className="tiny">Free</span>}
+                    <br /><span className="tiny">{l.usage.calls} calls · {l.usage.missed} missed · {l.usage.out} call-backs · {l.usage.minutes} min{l.usage.cost ? ` · ${data.currency === 'NGN' || !data.currency ? naira(l.usage.cost) : `${data.currency} ${l.usage.cost.toFixed(2)}`}` : ''}</span>
+                  </span>
+                  {l.owner
+                    ? <button className="btn btn--sm" disabled={busy} onClick={() => { if (confirm(`Release ${l.number} from ${l.member?.name || 'this member'}? Their calls will stop ringing them.`)) run(async () => { await api('phone-release', { id: l.id }); toast('Released.'); await reload(); }); }}>Release</button>
+                    : <span style={{ display: 'flex', gap: 8 }}>
+                        <button className="btn btn--sm btn--fill" onClick={() => { setAssign(l); setWho(null); }}>Assign</button>
+                        <button className="btn btn--sm" disabled={busy} onClick={() => run(async () => { await api('phone-remove', { id: l.id }); toast('Removed.'); await reload(); })}>Remove</button>
+                      </span>}
+                </div>
+              ))}
+            </div>
+          ) : <Empty title="No numbers yet."><p className="small">Buy Nigerian numbers in your Africa’s Talking dashboard (Voice → Phone numbers), then paste them above.</p></Empty>}
+        </section>
+      )}
+      <p className="tiny" style={{ marginTop: 16 }}>A member’s first number starts {r.all.phone_analytics_trial_days} free days of Smart Analytics. After that it costs {r.all.phone_analytics_coins.toLocaleString('en-NG')} coins for {r.all.phone_analytics_days} days (change these in coin_rules). Recordings are deleted after 90 days.</p>
+
+      <Sheet open={!!assign} onClose={() => setAssign(null)} label="Assign number">
+        {assign && <>
+          <h2 className="h2">Assign {localNo(assign.number)}</h2>
+          <p className="small" style={{ margin: '8px 0 16px' }}>Premium members only. Their phone number from their profile becomes the first forwarding number, and they get a notification.</p>
+          <Field label="Member"><PickUser value={who} onPick={setWho} /></Field>
+          {err && <p className="err" role="alert">{err}</p>}
+          <div className="btns btns--2" style={{ marginTop: 16 }}>
+            <button className="btn" onClick={() => setAssign(null)}>Cancel</button>
+            <button className="btn btn--fill" disabled={busy || !who} onClick={() => run(async () => { await api('phone-assign', { id: assign.id, user: who!.id }); toast(`Assigned to ${who!.name}.`); setAssign(null); await reload(); })}>Assign</button>
+          </div>
+        </>}
+      </Sheet>
     </>
   );
 }

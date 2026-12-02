@@ -16,6 +16,8 @@
   },
   "include": [
     "api",
-    "server"
+    "server",
+    "src/lib/phone.ts",
+    "src/lib/types.ts"
   ]
 }

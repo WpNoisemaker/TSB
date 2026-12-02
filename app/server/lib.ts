@@ -20,6 +20,13 @@ export const env = {
   vapidPublic: process.env.VITE_VAPID_PUBLIC_KEY || '',
   vapidPrivate: process.env.VAPID_PRIVATE_KEY || '',
   cronSecret: process.env.CRON_SECRET || '',
+  // Premium business line (Africa's Talking). PHONE_WEBHOOK_KEY goes in each number's callback URL.
+  phoneKey: (process.env.PHONE_WEBHOOK_KEY || '').trim(),
+  atUsername: (process.env.AT_USERNAME || '').trim(),
+  atKey: (process.env.AT_API_KEY || '').trim(),
+  openaiKey: (process.env.OPENAI_API_KEY || '').trim(),           // call transcripts
+  transcribeModel: process.env.TRANSCRIBE_MODEL || 'gpt-4o-transcribe',
+  anthropicKey: (process.env.ANTHROPIC_API_KEY || '').trim(),     // Smart Analytics summaries of what callers ask for
   ownerEmail: (process.env.OWNER_EMAIL || '').trim().toLowerCase(), // opens app.tsbcard.ng/admin with every right
 };
 

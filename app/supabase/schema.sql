@@ -660,3 +660,101 @@ alter table admin_log enable row level security;
 alter table profiles add column if not exists paused boolean not null default false;
 -- Community reports the team has dealt with.
 alter table reports add column if not exists resolved_at timestamptz;
+
+-- =====================================================================
+-- Part 4: Premium business phone line. Safe to run again.
+-- Numbers are bought in the Africa's Talking dashboard, added to the pool in Admin → Phone,
+-- and assigned to a Premium member. Calls reach /api/phone (the number's callback URL).
+-- Members read their own line and calls; every change goes through the server.
+-- =====================================================================
+create table if not exists phone_lines (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique check (number ~ '^\+[1-9][0-9]{7,14}$'),
+  owner uuid unique references profiles on delete set null,
+  label text not null default '',      -- a note for the team, e.g. "MTN, bought Dec 2026"
+  -- {greeting, greeting_audio, hours:{days,start,end}, closed_message, forward:[+234…], ring:'together'|'order',
+  --  record, voicemail, queue, hold_music}
+  settings jsonb not null default '{}',
+  assigned_at timestamptz,
+  analytics_until timestamptz,          -- Smart Analytics open until then (trial, then paid with coins)
+  insights jsonb,                       -- cached AI summary of recent calls {at, ...}
+  created_at timestamptz not null default now()
+);
+alter table profiles add column if not exists phone_trial_at timestamptz;  -- when the free analytics month started (once per member)
+
+create table if not exists calls (
+  id uuid primary key default gen_random_uuid(),
+  line_id uuid references phone_lines on delete set null,
+  owner uuid not null references profiles on delete cascade,
+  session_id text unique,
+  direction text not null default 'in' check (direction in ('in', 'out')),
+  caller text not null default '',      -- the other party, +234…
+  route text not null default '' check (route in ('', 'dial', 'queue', 'voicemail', 'closed', 'agent')),
+  status text not null default 'live' check (status in ('live', 'answered', 'missed', 'voicemail', 'closed')),
+  outside_hours boolean not null default false,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  seconds int not null default 0,       -- whole call
+  talk_seconds int not null default 0,  -- connected to the member
+  wait_seconds int not null default 0,  -- time in the queue
+  answered_by text not null default '',
+  hangup text not null default '',
+  cost numeric(12, 4),
+  currency text not null default '',
+  recording_src text not null default '',   -- Africa's Talking URL, until it's copied into storage
+  recording_path text not null default '',  -- call-recordings bucket; removed after 90 days
+  recording_kind text not null default '' check (recording_kind in ('', 'call', 'voicemail')),
+  recording_gone boolean not null default false,
+  transcript text not null default '',
+  transcript_status text not null default '' check (transcript_status in ('', 'pending', 'done', 'failed', 'off')),
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists calls_owner on calls (owner, started_at desc);
+create index if not exists calls_line_live on calls (line_id, status) where status = 'live';
+create index if not exists calls_pending on calls (created_at) where recording_src <> '' and recording_path = '';
+
+alter table phone_lines enable row level security;
+alter table calls enable row level security;
+drop policy if exists own_read on phone_lines;
+create policy own_read on phone_lines for select using (owner = auth.uid());
+revoke all on phone_lines from authenticated, anon;
+grant select (id, number, settings, assigned_at, analytics_until, insights) on phone_lines to authenticated;
+drop policy if exists own_read on calls;
+create policy own_read on calls for select using (owner = auth.uid());
+drop policy if exists own_mark on calls;
+create policy own_mark on calls for update using (owner = auth.uid()) with check (owner = auth.uid());
+revoke update on calls from authenticated;
+grant update (read_at) on calls to authenticated;
+revoke select on calls from authenticated;
+grant select (id, line_id, direction, caller, route, status, outside_hours, started_at, ended_at, seconds, talk_seconds, wait_seconds,
+  answered_by, recording_kind, recording_gone, transcript, transcript_status, read_at, created_at) on calls to authenticated;
+-- recording_path stays server-side: the app asks /api/phone for a short-lived link.
+
+-- Recordings are private. Only the server (service role) reads or writes this bucket.
+insert into storage.buckets (id, name, public) values ('call-recordings', 'call-recordings', false) on conflict (id) do nothing;
+
+-- Smart Analytics: a free month, then coins. ₦30,000 of coins: 6,750 ≈ bundle 4 + bundle 3 (₦30,000 → 6,700) plus a few earned coins.
+-- A Premium member earns roughly 450 coins a month, so the monthly price is out of reach without buying coins.
+insert into coin_rules (key, value, note) values
+  ('phone_analytics_coins', 6750, 'Smart Analytics, coins for 30 days after the free month (about ₦30,000 of coins)'),
+  ('phone_analytics_trial_days', 30, 'Free Smart Analytics days when a number is first assigned'),
+  ('phone_analytics_days', 30, 'Days each Smart Analytics payment adds')
+on conflict (key) do nothing;
+
+create or replace function buy_phone_analytics() returns timestamptz language plpgsql security definer set search_path = public as $$
+declare line phone_lines; bal int; price int := coin_rule('phone_analytics_coins'); days int := coin_rule('phone_analytics_days'); until timestamptz;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  perform 1 from profiles where id = auth.uid() and tier = 'premium' for update;
+  if not found then raise exception 'Smart Analytics comes with a TSB Premium business line'; end if;
+  select * into line from phone_lines where owner = auth.uid() for update;
+  if line.id is null then raise exception 'You don’t have a business number yet'; end if;
+  select coalesce(sum(amount), 0) into bal from coins where owner = auth.uid();
+  if bal < price then raise exception 'You need % coins for 30 more days of Smart Analytics', price; end if;
+  insert into coins (owner, amount, reason) values (auth.uid(), -price, 'Smart Analytics, ' || days || ' days');
+  until := greatest(coalesce(line.analytics_until, now()), now()) + make_interval(days => days);
+  update phone_lines set analytics_until = until where id = line.id;
+  return until;
+end $$;
+grant execute on function buy_phone_analytics() to authenticated;

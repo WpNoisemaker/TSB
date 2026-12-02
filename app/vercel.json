@@ -10,7 +10,7 @@
     },
     {
       "source": "/n/:token",
-      "destination": "/api/n?t=:token"
+      "destination": "/api/site?a=story&t=:token"
     },
     {
       "source": "/e/:token",
@@ -63,5 +63,13 @@
       "path": "/api/cron",
       "schedule": "30 6 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "api/phone.ts": {
+      "maxDuration": 60
+    },
+    "api/cron.ts": {
+      "maxDuration": 60
+    }
+  }
 }
