@@ -4,6 +4,9 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
 import { demoAdmin } from './demoAdmin';
 import type { Catalog, Story } from './types';
+import { COIN_DEFAULTS as R } from './economy';
+import { linePaid, phonePlan, phoneSettings, phoneStats } from './phone';
+import type { Call } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -107,10 +110,11 @@ export const db = {
       if (fn === 'read_episode') {
         const ep = demoStore.episodes.find((e) => e.id === args?.ep) as { id: number; n: number; body: string } | undefined;
         if (!ep) throw new Error('Episode not found');
-        if (ep.n > 2 && !demoStore.unlocks.some((u) => u.episode_id === ep.id)) {
+        const price = demoStore.profiles[0].tier === 'premium' ? R.episode_price_premium : R.episode_price_pro;
+        if (ep.n > R.free_episodes && !demoStore.unlocks.some((u) => u.episode_id === ep.id)) {
           const bal = demoStore.coins.reduce((s, c) => s + Number(c.amount), 0);
-          if (bal < 20) throw new Error('You need 20 coins to unlock this episode');
-          demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -20, reason: 'Story episode', created_at: new Date().toISOString() });
+          if (bal < price) throw new Error(`You need ${price} coins to unlock this episode`);
+          demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -price, reason: 'Story episode', created_at: new Date().toISOString() });
           demoStore.unlocks.push({ owner: DEMO_ID, episode_id: ep.id });
         }
         return ep.body as T;
@@ -119,7 +123,7 @@ export const db = {
         const me = demoStore.profiles[0] as { last_claim: string; tier: string; streak: number };
         const today = new Date().toISOString().slice(0, 10);
         if (me.last_claim === today) return 0 as T;
-        const amt = me.tier === 'premium' ? 20 : 10;
+        const amt = me.tier === 'premium' ? R.daily_premium : R.daily_pro;
         me.last_claim = today; me.streak += 1;
         demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: amt, reason: 'Daily streak', created_at: new Date().toISOString() });
         return amt as T;
@@ -154,6 +158,29 @@ export async function server<T = Record<string, unknown>>(path: string, body: Ro
 async function demoServer(path: string, b: Row): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 450));
   if (path === 'admin') return demoAdmin(b);
+  if (path === 'phone') {
+    const line = demoStore.phone_lines[0] as { id: string; settings: Record<string, unknown>; paid_until: string | null; suspended: boolean; insights: unknown } | undefined;
+    if (!line) throw new Error('You don’t have a business number yet. TSB assigns one to every Premium member.');
+    const plan = phonePlan(R, demoCatalog);
+    if (b.a === 'plan') return { plan, paid_until: line.paid_until, suspended: line.suspended };
+    if (b.a === 'renew') {
+      const bal = demoStore.coins.reduce((t, c) => t + Number(c.amount), 0);
+      if (bal < plan.coins) throw new Error(`You need ${plan.coins} coins for ${plan.days} more days of your business line`);
+      demoStore.coins.unshift({ id: Date.now(), owner: DEMO_ID, amount: -plan.coins, reason: `Business line, ${plan.days} days`, created_at: new Date().toISOString() });
+      line.paid_until = new Date(Math.max(Date.now(), Date.parse(line.paid_until || '') || 0) + plan.days * 864e5).toISOString();
+      return { paid_until: line.paid_until, plan };
+    }
+    if (b.a === 'save') { line.settings = b.settings as Record<string, unknown>; return { settings: phoneSettings(line.settings) }; }
+    if (b.a === 'play') throw new Error('Demo: recordings play once your line is live.');
+    if (b.a === 'callback') return { ringing: '+2349039498519' };
+    if (b.a === 'analytics') {
+      const stats = phoneStats(demoStore.calls as Call[], phoneSettings(line.settings), { '+2348031234501': 'Chidi Obi', '+2347062345603': 'Amara Mensah' });
+      const open = linePaid(line);
+      if (!open) return { open, until: line.paid_until, teaser: { total: stats.total, callBack: stats.callBack.length, advice: stats.advice.length } };
+      return { open, until: line.paid_until, stats, insights: line.insights, ai: true };
+    }
+    return { ok: true };
+  }
   if (path === 'activate' && b.step === 'scan') return { tier: demoStore.profiles[0].tier, size: 50, finish: 'black', layout: 'horizontal', printed: { name: 'Bello Habeeb Adeshina', title: 'Digital Solutions Partner', org: 'The Shina Bello', city: 'Abuja' }, card_no: 42, claimed: false };
   if (path === 'activate') {
     if (String(b.code).length !== 8) throw new Error('The code has 8 characters. Check the inside of your packaging.');
@@ -161,7 +188,7 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
     return { email: 'bello.habeeb@gmail.com', token_hash: 'demo', first: true };
   }
   if (path === 'me' && b.a === 'order') return { url: `${WP_URL}/order/?demo=1`, order: 'demo' };
-  if (path === 'coins?a=bundles') return { on: false, bundles: [{ id: 'b1', coins: 200, naira: 1000 }, { id: 'b2', coins: 1100, naira: 5000, popular: true }, { id: 'b3', coins: 2400, naira: 10000 }, { id: 'b4', coins: 5000, naira: 20000 }] };
+  if (path === 'coins?a=bundles') return { on: false, bundles: [1, 2, 3, 4].map((n) => ({ id: `b${n}`, coins: R[`bundle_${n}_coins` as keyof typeof R], naira: R[`bundle_${n}_naira` as keyof typeof R], ...(n === 2 ? { popular: true } : {}) })) };
   if (path.startsWith('coins')) throw new Error('Demo: payment opens Paystack once the app is live.');
   if (path.startsWith('google')) throw new Error('Demo: Google opens once the app is live.');
   if (path === 'me' && b.a === 'event-message') return { sent: demoStore.rsvps.filter((r) => r.event_id === b.event && r.answer !== 'no' && r.email).length };

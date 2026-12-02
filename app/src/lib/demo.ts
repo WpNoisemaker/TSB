@@ -1,6 +1,7 @@
 // Demo data: Bello Habeeb Adeshina's account, used when Supabase isn't configured yet
 // (local preview, or a Vercel preview before the keys are set). Nothing here is sent anywhere.
-import type { Bill, Catalog, Coin, Contact, Content, Booking, Envelope, Goal, Message, Mood, Note, PageContent, PageEvent, Pack, Post, Profile, Reply, Rsvp, Story, Task, Therapist, TherapySession, TsbEvent } from './types';
+import { COIN_DEFAULTS as R } from './economy';
+import type { Bill, Call, PhoneLine, Catalog, Coin, Contact, Content, Booking, Envelope, Goal, Message, Mood, Note, PageContent, PageEvent, Pack, Post, Profile, Reply, Rsvp, Story, Task, Therapist, TherapySession, TsbEvent } from './types';
 
 export const DEMO_ID = '00000000-0000-4000-8000-000000000001';
 const now = Date.now();
@@ -16,6 +17,7 @@ export const demoCatalog: Catalog = {
   },
   upgrade: { credit: 50000, price: 400000 },
   links: { whatsapp: 'https://wa.me/2349039498519', app: 'https://tsbcard.vercel.app' },
+  phone: { price: 25000, trial_days: 30 },
 };
 
 const profile: Profile = {
@@ -25,7 +27,7 @@ const profile: Profile = {
   hours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', lengths: [15, 30], platforms: ['meet', 'zoom'] },
   brand: tier === 'premium' ? { bg: '#1F45E6', fg: '#FFFFFF', accent: '#DFFF1C' } : null,
   pseudonym: 'Quiet Falcon 82', notify: { visits: 'daily', emails: true, meetings: true, briefing: true },
-  last_claim: day(-1), streak: 6, created_at: ago(24 * 30),
+  last_claim: day(-1), streak: 6, created_at: ago(24 * 30), phone_trial_at: ago(24 * 25),
   therapy_minutes: 120, is_therapist: false, vault: null,
 };
 
@@ -129,6 +131,42 @@ const packs: Pack[] = [{
   created_at: ago(24 * 40), activated_at: ago(24 * 30), opened: tier === 'premium' ? 19 : 41,
 }];
 
+// Premium business line: one number and a month of calls (made up, deterministic).
+const phoneLine: PhoneLine = {
+  id: 'pl1', number: '+2342013308812',
+  settings: {
+    greeting: 'Thank you for calling The Shina Bello. Please hold while we connect you.', forward: ['+2349039498519'], ring: 'order', record: true, voicemail: true, queue: true,
+    menu: { on: true, prompt: '', options: [
+      { key: '1', label: 'corporate gifts and orders', action: 'ring', forward: [], text: '' },
+      { key: '2', label: 'websites and apps', action: 'ring', forward: ['+2348034567806'], text: '' },
+      { key: '3', label: 'our address and opening hours', action: 'info', forward: [], text: 'We are at 12 Aminu Kano Crescent, Wuse 2, Abuja, open Monday to Friday, 9 AM to 5 PM.' },
+    ] },
+  },
+  assigned_at: ago(24 * 25), paid_until: ahead(24 * 5), suspended: false,
+  insights: { at: ago(5), headline: 'Most callers want corporate gift prices for the festive season, and a quarter of them ask about delivery to Abuja offices.', topics: [{ topic: 'End-of-year corporate gift prices', calls: 14 }, { topic: 'Delivery times to Abuja offices', calls: 8 }, { topic: 'Website and app projects', calls: 5 }, { topic: 'Order status', calls: 4 }], actions: ['Put a festive gift price list on your card page so callers can see it before they ring.', 'Say your Abuja delivery time in the greeting.', 'Call back the 3 people who asked for quotes and were missed.'] },
+};
+const CALLERS = ['+2348031234501', '+2348059876502', '+2347062345603', '+2349098765404', '+2348123456705', '+2348034567806', '+2348165432107', '+2347011122208'];
+const calls: Call[] = Array.from({ length: 46 }, (_, i) => {
+  const seed = (i * 37) % 100;
+  // Mostly weekday office hours, busiest late morning, a few evening and early calls.
+  const lagosH = [10, 11, 9, 14, 10, 12, 16, 11, 15, 13, 18, 10, 8, 11, 15, 19][i % 16];
+  const d = new Date(now - (Math.floor(i * 0.65) + 1) * 864e5);
+  d.setUTCHours(lagosH - 1, (seed * 7) % 60, 0, 0);
+  const outside = lagosH < 9 || lagosH >= 17 || [0, 6].includes(d.getUTCDay());
+  const status: Call['status'] = outside ? (seed % 2 ? 'voicemail' : 'closed') : seed % 5 === 0 ? 'missed' : seed % 7 === 0 ? 'voicemail' : 'answered';
+  const talk = status === 'answered' ? 40 + (seed * 7) % 420 : 0;
+  return {
+    id: `c${i + 1}`, line_id: 'pl1', direction: i % 11 === 4 ? 'out' : 'in', caller: CALLERS[(i * 3) % CALLERS.length],
+    route: outside ? 'closed' : seed % 6 === 0 ? 'queue' : 'dial', status, outside_hours: outside,
+    started_at: d.toISOString(), ended_at: d.toISOString(), seconds: talk + 12, talk_seconds: talk, wait_seconds: seed % 6 === 0 ? 25 + seed : 0,
+    answered_by: status === 'answered' ? '+2349039498519' : '', recording_kind: status === 'voicemail' ? 'voicemail' : status === 'answered' ? 'call' : '',
+    recording_gone: false, transcript_status: status === 'voicemail' || status === 'answered' ? 'done' : '',
+    transcript: status === 'voicemail' ? 'Good afternoon, this is Chidi from Kola Labs. We want branded gift boxes for about sixty staff before the twentieth. Please call me back with prices. Thank you.'
+      : status === 'answered' ? 'Hello, The Shina Bello. Yes, we can deliver to your office in Wuse by Friday. The executive box is forty-five thousand naira each, and we brand it with your logo.' : '',
+    read_at: i < 2 ? null : d.toISOString(), created_at: d.toISOString(),
+  };
+});
+
 const notifications: Note[] = [
   { id: 1, kind: 'email', text: 'Amara Mensah emailed you from your page.', link: '/inbox', read_at: null, created_at: ago(2) },
   { id: 2, kind: 'booking', text: 'Kunle Ogunleye booked 30 minutes on Thursday at 10:00.', link: '/meetings', read_at: null, created_at: ago(22) },
@@ -138,9 +176,9 @@ const notifications: Note[] = [
 ];
 
 const coins: Coin[] = [
-  { id: 1, amount: tier === 'premium' ? 1000 : 100, reason: `Welcome to TSB ${tier === 'premium' ? 'Premium' : 'Pro'}`, created_at: ago(24 * 30) },
-  ...Array.from({ length: 6 }, (_, i) => ({ id: 2 + i, amount: tier === 'premium' ? 20 : 10, reason: 'Daily streak', created_at: ago(24 * (i + 1)) })),
-  { id: 9, amount: 5, reason: 'Community post', created_at: ago(30) },
+  { id: 1, amount: tier === 'premium' ? R.welcome_premium : R.welcome_pro, reason: `Welcome to TSB ${tier === 'premium' ? 'Premium' : 'Pro'}`, created_at: ago(24 * 30) },
+  ...Array.from({ length: 6 }, (_, i) => ({ id: 2 + i, amount: tier === 'premium' ? R.daily_premium : R.daily_pro, reason: 'Daily streak', created_at: ago(24 * (i + 1)) })),
+  { id: 9, amount: tier === 'premium' ? R.post_reward_premium : R.post_reward_pro, reason: 'Community post', created_at: ago(30) },
 ];
 
 const posts: Post[] = [
@@ -167,4 +205,5 @@ export const demoStore: Record<string, Record<string, unknown>[]> = {
   saved_posts: [], shares: [], reports: [], posts: [], replies: [],
   events: tsbEvents, rsvps, content, episodes, unlocks: [], moods, journal: [], envelopes, goals, bills,
   therapists, therapy_sessions: sessions, therapy_messages: therapyMessages, connections: [], push_subs: [],
+  phone_lines: tier === 'premium' ? [{ ...phoneLine, owner: DEMO_ID }] : [], calls: tier === 'premium' ? calls : [],
 } as unknown as Record<string, Record<string, unknown>[]>;

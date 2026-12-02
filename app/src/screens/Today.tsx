@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { db } from '../lib/data';
 import type { Booking, Coin, Contact, Mood, PageEvent, Task } from '../lib/types';
 import { greeting, firstName, longDate, lagosToday, weekday, time, initials, plural, onDay } from '../lib/format';
-import { Check, CountUp, ErrorNote, Icon, Skeleton, useApp, useLoad } from '../ui/kit';
+import { Check, CountUp, GoldCoin, ErrorNote, Icon, Skeleton, useApp, useLoad } from '../ui/kit';
 
 export default function Today() {
   const { me, unread } = useApp();
@@ -52,7 +52,7 @@ export default function Today() {
       <div className="top">
         <span className="logo">TSB<i /></span>
         <div className="top__r">
-          <Link to="/me" className="coins" aria-label={`${balance} coins`}><span className="coin" />{balance.toLocaleString('en-NG')}</Link>
+          <Link to="/me" className="coins" aria-label={`${balance} coins`}><GoldCoin s={18} />{balance.toLocaleString('en-NG')}</Link>
           <Link to="/notifications" className="iconbtn" aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}><Icon n="bell" s={18} />{unread > 0 && <span className="dot" />}</Link>
         </div>
       </div>

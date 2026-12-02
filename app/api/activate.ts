@@ -1,7 +1,7 @@
 // Unlocking the app: scan one of your cards, enter the 8-character code from the packaging.
 // The same two things sign you back in on a new phone. No sign-up form.
 import type { VercelRequest } from '@vercel/node';
-import { db, handle, HttpError, tokenHash, codeHash, throttle, notify, env, callWp } from '../server/lib.js';
+import { coinRules, db, handle, HttpError, tokenHash, codeHash, throttle, notify, env, callWp } from '../server/lib.js';
 
 type Pack = { id: string; owner: string | null; tier: 'pro' | 'premium'; size: number; status: string; printed: Record<string, string>; buyer: Record<string, string>; finish: string; layout: string };
 const PACK = 'id, owner, tier, size, status, printed, buyer, finish, layout';
@@ -70,10 +70,10 @@ export default handle(async (req: VercelRequest) => {
 
   if (pack.status !== 'active') {
     await db().from('packs').update({ owner: uid, status: 'active', activated_at: new Date().toISOString() }).eq('id', pack.id);
-    const welcome = pack.tier === 'premium' ? 1000 : 100;
+    const welcome = (await coinRules())[pack.tier === 'premium' ? 'welcome_premium' : 'welcome_pro'] ?? 0;
     const reason = `Welcome to TSB ${pack.tier === 'premium' ? 'Premium' : 'Pro'}`;
     const { count } = await db().from('coins').select('id', { count: 'exact', head: true }).eq('owner', uid).eq('reason', reason);
-    if (!count) {
+    if (!count && welcome > 0) {
       await db().from('coins').insert({ owner: uid, amount: welcome, reason });
       await notify(uid, 'coins', `${welcome} welcome coins are in your wallet.`, '/me');
     }

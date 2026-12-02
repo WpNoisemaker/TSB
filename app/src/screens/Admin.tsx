@@ -1,10 +1,13 @@
 // TSB Admin (app.tsbcard.ng/admin): the owner and the TSB team run the product from here.
 // What each person sees depends on their role; the server checks the role again on every call.
+import { useCoinRules } from '../lib/economy';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { auth, server, DEMO } from '../lib/data';
 import { ago, naira } from '../lib/format';
-import { Empty, ErrorNote, Field, Icon, Seg, Sheet, Skeleton, Switch, useAction, useLoad, useToast } from '../ui/kit';
+import type { PhonePlan, PhoneSettings } from '../lib/types';
+import { LineSettingsForm } from './Phone';
+import { Empty, ErrorNote, Field, GoldCoin, Icon, Seg, Sheet, Skeleton, Switch, useAction, useLoad, useToast } from '../ui/kit';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Me = { email: string; name: string; role: string; screens: string[]; wpAdmin: string };
@@ -12,14 +15,14 @@ type Me = { email: string; name: string; role: string; screens: string[]; wpAdmi
 const api = <T = Row,>(a: string, body: Row = {}) => server<T>('admin', { a, ...body });
 
 const SCREENS: Record<string, [string, string]> = {
-  overview: ['Overview', 'chart'], users: ['Users & cards', 'people'], content: ['Content', 'book'], coins: ['Coins', 'wallet'],
+  overview: ['Overview', 'chart'], users: ['Users & cards', 'people'], phone: ['Phone numbers', 'phone'], content: ['Content', 'book'], coins: ['Coins', 'wallet'],
   therapy: ['Therapy', 'heart'], community: ['Community', 'flag'], affiliates: ['Affiliates', 'link'], team: ['Team', 'lock'],
 };
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', content: 'Content', support: 'Support', finance: 'Finance' };
 const ROLE_HELP: Record<string, string> = {
   admin: 'Everything except Team',
   content: 'Content and Community',
-  support: 'Users & cards, Therapy and Community',
+  support: 'Users & cards, Phone numbers, Therapy and Community',
   finance: 'Coins and Affiliates',
 };
 const PACK_STATUSES = ['ordered', 'proof', 'approved', 'printing', 'shipped', 'delivered', 'active', 'cancelled'];
@@ -73,7 +76,7 @@ export default function Admin() {
         <div className="adm__brand"><span className="logo">TSB<i /></span><span className="k">Admin</span></div>
         <div className="adm__links" ref={links}>
           {me.screens.map((s) => (
-            <NavLink key={s} to={`/admin/${s}`}><Icon n={SCREENS[s][1]} s={18} />{SCREENS[s][0]}</NavLink>
+            <NavLink key={s} to={`/admin/${s}`}>{s === 'coins' ? <GoldCoin s={18} /> : <Icon n={SCREENS[s][1]} s={18} />}{SCREENS[s][0]}</NavLink>
           ))}
           <a href={`${me.wpAdmin}edit.php?post_type=shop_order`} target="_blank" rel="noopener"><Icon n="box" s={18} />Orders ↗</a>
           <a href={`${me.wpAdmin}options-general.php?page=tsb`} target="_blank" rel="noopener"><Icon n="gear" s={18} />Prices ↗</a>
@@ -89,6 +92,7 @@ export default function Admin() {
           <Route path="overview" element={<Overview />} />
           {can('users') && <Route path="users" element={<Users />} />}
           {can('users') && <Route path="users/:id" element={<UserDetail toast={show} />} />}
+          {can('phone') && <Route path="phone" element={<PhoneNumbers toast={show} />} />}
           {can('content') && <Route path="content" element={<Content toast={show} />} />}
           {can('coins') && <Route path="coins" element={<Coins toast={show} />} />}
           {can('therapy') && <Route path="therapy" element={<Therapy toast={show} />} />}
@@ -139,8 +143,8 @@ function SignIn() {
 function Overview() {
   const { data, error, reload } = useLoad(() => api('overview'));
   if (!data) return <><Head title="Overview" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</>;
-  const stat = (n: number | string, label: string, to?: string) => {
-    const inner = <><b>{typeof n === 'number' ? n.toLocaleString('en-NG') : n}</b><span>{label}</span></>;
+  const stat = (n: number | string, label: string, to?: string, coin = false) => {
+    const inner = <><b className={coin ? 'amt' : undefined}>{coin && <GoldCoin s={22} />}{typeof n === 'number' ? n.toLocaleString('en-NG') : n}</b><span>{label}</span></>;
     return to ? <Link className="tile stat" to={to}>{inner}</Link> : <div className="tile stat">{inner}</div>;
   };
   return (
@@ -152,7 +156,7 @@ function Overview() {
         {stat(data.fresh, 'Joined this week')}
         {stat(`${data.opened}/${data.cards}`, 'Cards opened at least once')}
         {stat(data.views, 'Page views, last 7 days')}
-        {stat(data.coins, 'Coins held by members')}
+        {stat(data.coins, 'Coins held by members', undefined, true)}
         {stat(naira(data.coinSales), 'Coin sales, last 30 days')}
         {stat(data.sessions, 'Therapy sessions ahead')}
         {stat(data.reports, 'Community reports open')}
@@ -216,7 +220,7 @@ function UserDetail({ toast }: Toast) {
         <span>Phone</span><b>{p.phone || '—'}</b>
         <span>Joined</span><b>{when(p.created_at)}</b>
         <span>Page last saved</span><b>{data.pageUpdated ? ago(data.pageUpdated) : 'Not yet'}</b>
-        <span>Coins</span><b>{data.balance.toLocaleString('en-NG')}</b>
+        <span>Coins</span><b className="amt"><GoldCoin s={16} />{data.balance.toLocaleString('en-NG')}</b>
       </div>
 
       <section className="sec">
@@ -250,7 +254,7 @@ function UserDetail({ toast }: Toast) {
         <div className="sec__h"><span className="k">Recent coins</span></div>
         <ul className="list">
           {data.coins.map((c: Row, i: number) => (
-            <li key={i}><span className="list__main"><span className="list__t">{c.reason}</span><span className="list__s">{ago(c.created_at)}</span></span><span className="list__end" style={{ color: c.amount < 0 ? 'var(--red, #B3261E)' : undefined }}>{c.amount > 0 ? '+' : ''}{c.amount}</span></li>
+            <li key={i}><span className="list__main"><span className="list__t">{c.reason}</span><span className="list__s">{ago(c.created_at)}</span></span><span className="list__end amt" style={{ color: c.amount < 0 ? 'var(--red, #B3261E)' : undefined }}><GoldCoin s={14} />{c.amount > 0 ? '+' : ''}{c.amount}</span></li>
           ))}
           {!data.coins.length && <li><span className="small">No coins yet.</span></li>}
         </ul>
@@ -332,6 +336,7 @@ function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () =>
 }
 
 function Episodes({ story, close, toast }: { story: Row; close: () => void } & Toast) {
+  const { all: r } = useCoinRules('pro');
   const { data, reload } = useLoad(() => api('episodes', { story: story.id }), [story.id]);
   const [ep, setEp] = useState<Row | null>(null);
   const { busy, err, run } = useAction();
@@ -339,7 +344,7 @@ function Episodes({ story, close, toast }: { story: Row; close: () => void } & T
   return (
     <Sheet open onClose={close} label="Episodes">
       <h2 className="h3">{story.title}</h2>
-      <p className="tiny" style={{ marginTop: 4 }}>Episodes 1 and 2 are free. The rest cost 20 coins each.</p>
+      <p className="tiny" style={{ marginTop: 4 }}>The first {r.free_episodes} episodes are free. The rest cost {r.episode_price_pro} coins each on Pro, {r.episode_price_premium} on Premium. Prices live in the coin_rules table.</p>
       {!ep ? <>
         <ul className="list" style={{ marginTop: 12 }}>
           {list.map((e) => <li key={e.id} onClick={() => setEp({ ...e })}><span className="list__main"><span className="list__t">{e.n}. {e.title}</span></span><Icon n="chev" s={16} /></li>)}
@@ -407,17 +412,140 @@ function Coins({ toast }: Toast) {
         <section className="sec">
           <div className="sec__h"><span className="k">Coin purchases</span></div>
           <ul className="list">
-            {data.orders.map((o: Row) => <li key={o.reference}><span className="list__main"><span className="list__t">{o.name || 'Member'} · {o.coins.toLocaleString('en-NG')} coins</span><span className="list__s">{naira(o.naira)} · {o.status} · {ago(o.created_at)}</span></span></li>)}
+            {data.orders.map((o: Row) => <li key={o.reference}><GoldCoin s={28} /><span className="list__main"><span className="list__t">{o.name || 'Member'} · {o.coins.toLocaleString('en-NG')} coins</span><span className="list__s">{naira(o.naira)} · {o.status} · {ago(o.created_at)}</span></span></li>)}
             {!data.orders.length && <li><span className="small">No purchases yet.</span></li>}
           </ul>
         </section>
         <section className="sec">
           <div className="sec__h"><span className="k">Latest movements</span></div>
           <ul className="list">
-            {data.ledger.map((c: Row) => <li key={c.id}><span className="list__main"><span className="list__t">{c.name || 'Member'}</span><span className="list__s">{c.reason} · {ago(c.created_at)}</span></span><span className="list__end">{c.amount > 0 ? '+' : ''}{c.amount}</span></li>)}
+            {data.ledger.map((c: Row) => <li key={c.id}><span className="list__main"><span className="list__t">{c.name || 'Member'}</span><span className="list__s">{c.reason} · {ago(c.created_at)}</span></span><span className="list__end amt"><GoldCoin s={14} />{c.amount > 0 ? '+' : ''}{c.amount}</span></li>)}
           </ul>
         </section>
       </>}
+    </>
+  );
+}
+
+// ---------- Business phone numbers ----------
+const localNo = (n: string) => { const d = n.replace(/^\+234/, '0'); return d.length === 11 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : n; };
+function PhoneNumbers({ toast }: Toast) {
+  const { data, error, reload } = useLoad(() => api('phone'));
+  const [nums, setNums] = useState('');
+  const [label, setLabel] = useState('');
+  const [assign, setAssign] = useState<Row | null>(null);
+  const [who, setWho] = useState<Row | null>(null);
+  const [edit, setEdit] = useState<Row | null>(null);
+  const [days, setDays] = useState<Row | null>(null);
+  const [n, setN] = useState('30');
+  const { busy, err, run } = useAction();
+  const k = data?.keys;
+  const plan = data?.plan as PhonePlan | undefined;
+  const state = (l: Row) => l.suspended ? 'Suspended' : !l.paid_until || Date.parse(l.paid_until) <= Date.now() ? 'Not paid, calls are refused' : `Paid until ${when(l.paid_until)}`;
+  const free = (data?.lines || []).filter((l: Row) => !l.owner).length;
+  return (
+    <>
+      <Head title="Phone numbers" sub="Business numbers for Premium members. Buy numbers on Africa’s Talking, add them here, then assign one to a member." />
+      {k && (!k.webhook || !k.transcripts) && (
+        <div className="tile" style={{ marginBottom: 16 }}>
+          <p className="k">Set-up</p>
+          <ul className="list" style={{ marginTop: 6 }}>
+            {([['webhook', 'Calls (PHONE_WEBHOOK_KEY)'], ['callback', 'Call back from the app (AT_USERNAME, AT_API_KEY)'], ['transcripts', 'Transcripts (OPENAI_API_KEY)'], ['insights', 'What callers want, in Smart Analytics (ANTHROPIC_API_KEY)']] as const).map(([key, t]) => (
+              <li key={key}><Icon n={k[key] ? 'check' : 'close'} s={16} /><span className="list__main">{t}</span><span className="list__end">{k[key] ? 'On' : 'Not set'}</span></li>
+            ))}
+          </ul>
+          <p className="tiny" style={{ marginTop: 8 }}>Add the keys in Vercel → Settings → Environment Variables, then redeploy. Steps are in HOSTING.md.</p>
+        </div>
+      )}
+      {data?.callbackUrl && <p className="small" style={{ marginBottom: 16 }}>Callback URL for every number in Africa’s Talking (Voice → Phone numbers → Callback):<br /><code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{data.callbackUrl}</code></p>}
+
+      <div className="tile">
+        <div className="grid2">
+          <Field label="Numbers you bought" hint="One or more, separated by commas."><input value={nums} placeholder="+2342013308812" onChange={(e) => setNums(e.target.value)} /></Field>
+          <Field label="Note for the team"><input value={label} placeholder="Lagos landline, Dec 2026" onChange={(e) => setLabel(e.target.value)} /></Field>
+        </div>
+        <button className="btn btn--fill" style={{ marginTop: 14 }} disabled={busy || !nums.trim()} onClick={() => run(async () => {
+          const x = await api('phone-add', { numbers: nums, label }); toast(`Added ${x.added} ${x.added === 1 ? 'number' : 'numbers'}.`); setNums(''); await reload();
+        })}>Add to the pool</button>
+        {err && !assign && !days && <p className="err" role="alert">{err}</p>}
+      </div>
+
+      {error && <ErrorNote error={error} retry={reload} />}
+      {!data && !error && <Skeleton />}
+      {data && (
+        <section className="sec">
+          <div className="sec__h"><span className="k">{data.lines.length} numbers · {free} free</span><span className="tiny">Use this month</span></div>
+          {data.lines.length ? (
+            <div className="list">
+              {data.lines.map((l: Row) => (
+                <div key={l.id} className="pill-row" style={{ flexWrap: 'wrap', padding: '12px 0' }}>
+                  <span style={{ flex: 1, minWidth: 220 }}>
+                    <b>{localNo(l.number)}</b>{l.label && <span className="tiny"> · {l.label}</span>}<br />
+                    {l.member
+                      ? <span className="tiny"><Link className="u" to={`/admin/users/${l.owner}`}>{l.member.name}</Link>{l.member.tier !== 'premium' && <span className="adm__tag">Not Premium: calls are refused</span>} · since {ago(l.assigned_at)} · {state(l)}{l.settings?.menu?.on ? ` · menu of ${l.settings.menu.options.length}` : ''}</span>
+                      : <span className="tiny">Free{l.suspended ? ' · suspended' : ''}</span>}
+                    <br /><span className="tiny">{l.usage.calls} calls · {l.usage.missed} missed · {l.usage.out} call-backs · {l.usage.minutes} min{l.usage.cost ? ` · ${data.currency === 'NGN' || !data.currency ? naira(l.usage.cost) : `${data.currency} ${l.usage.cost.toFixed(2)}`}` : ''}</span>
+                  </span>
+                  {l.owner
+                    ? <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn btn--sm btn--fill" onClick={() => setEdit(l)}>Edit line</button>
+                        <button className="btn btn--sm" onClick={() => { setDays(l); setN('30'); }}>Paid days</button>
+                        <button className="btn btn--sm" disabled={busy} onClick={() => {
+                          if (l.suspended || confirm(`Suspend ${l.number}? Callers are refused until you resume it. ${l.member?.name || 'The member'} gets a notification.`)) run(async () => { await api('phone-suspend', { id: l.id, suspended: !l.suspended }); toast(l.suspended ? 'Resumed.' : 'Suspended.'); await reload(); });
+                        }}>{l.suspended ? 'Resume' : 'Suspend'}</button>
+                        <button className="btn btn--sm" disabled={busy} onClick={() => { if (confirm(`Release ${l.number} from ${l.member?.name || 'this member'}? Their calls will stop ringing them.`)) run(async () => { await api('phone-release', { id: l.id }); toast('Released.'); await reload(); }); }}>Release</button>
+                      </span>
+                    : <span style={{ display: 'flex', gap: 8 }}>
+                        <button className="btn btn--sm btn--fill" onClick={() => { setAssign(l); setWho(null); }}>Assign</button>
+                        <button className="btn btn--sm" disabled={busy} onClick={() => run(async () => { await api('phone-remove', { id: l.id }); toast('Removed.'); await reload(); })}>Remove</button>
+                      </span>}
+                </div>
+              ))}
+            </div>
+          ) : <Empty title="No numbers yet."><p className="small">Buy Nigerian numbers in your Africa’s Talking dashboard (Voice → Phone numbers), then paste them above.</p></Empty>}
+        </section>
+      )}
+      {plan && <p className="tiny" style={{ marginTop: 16 }}>A member’s first number is free for {plan.trial_days} days. After that the whole line costs {naira(plan.naira)} a month, paid as {plan.coins.toLocaleString('en-NG')} coins for {plan.days} days; an unpaid line refuses calls but keeps its number and settings. Change the price and free days with the other TSB prices (catalog: phone). Recordings are deleted after 90 days.</p>}
+
+      <Sheet open={!!edit} onClose={() => setEdit(null)} label="Edit line">
+        {edit && <>
+          <h2 className="h2">{localNo(edit.number)}</h2>
+          <p className="small" style={{ margin: '8px 0 16px' }}>{edit.member?.name}’s greeting, caller menu, hours and forwarding. They see your changes in their app. Recorded audio can be removed here; only the member can upload new audio.</p>
+          <LineSettingsForm key={edit.id} initial={edit.settings} toast={toast} onSave={async (settings) => {
+            const x = await api<{ settings: PhoneSettings }>('phone-settings', { id: edit.id, settings });
+            toast('Saved. The line uses it from the next call.'); setEdit(null); await reload();
+            return x.settings;
+          }} />
+        </>}
+      </Sheet>
+
+      <Sheet open={!!days} onClose={() => setDays(null)} label="Paid days">
+        {days && <>
+          <h2 className="h2">Paid days for {localNo(days.number)}</h2>
+          <p className="small" style={{ margin: '8px 0 16px' }}>{state(days)}. Add days for a goodwill month or a payment made another way; take days away with a minus, like -7. No coins change hands.</p>
+          <Field label="Days"><input type="number" inputMode="numeric" value={n} onChange={(e) => setN(e.target.value)} /></Field>
+          {err && <p className="err" role="alert">{err}</p>}
+          <div className="btns btns--2" style={{ marginTop: 16 }}>
+            <button className="btn" onClick={() => setDays(null)}>Cancel</button>
+            <button className="btn btn--fill" disabled={busy || !Number(n)} onClick={() => run(async () => {
+              const x = await api('phone-days', { id: days.id, days: Number(n) }); toast(`Paid until ${when(x.paid_until)}.`); setDays(null); await reload();
+            })}>{Number(n) < 0 ? `Remove ${-Number(n)} days` : `Add ${Number(n) || 0} days`}</button>
+          </div>
+        </>}
+      </Sheet>
+
+      <Sheet open={!!assign} onClose={() => setAssign(null)} label="Assign number">
+        {assign && <>
+          <h2 className="h2">Assign {localNo(assign.number)}</h2>
+          <p className="small" style={{ margin: '8px 0 16px' }}>Premium members only. Their phone number from their profile becomes the first forwarding number, and they get a notification.</p>
+          <Field label="Member"><PickUser value={who} onPick={setWho} /></Field>
+          {err && <p className="err" role="alert">{err}</p>}
+          <div className="btns btns--2" style={{ marginTop: 16 }}>
+            <button className="btn" onClick={() => setAssign(null)}>Cancel</button>
+            <button className="btn btn--fill" disabled={busy || !who} onClick={() => run(async () => { await api('phone-assign', { id: assign.id, user: who!.id }); toast(`Assigned to ${who!.name}.`); setAssign(null); await reload(); })}>Assign</button>
+          </div>
+        </>}
+      </Sheet>
     </>
   );
 }

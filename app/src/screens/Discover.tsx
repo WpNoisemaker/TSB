@@ -1,11 +1,12 @@
 // G1–G6, H1, H4–H5: business news from tsbcard.ng, The Corner, sharing a story, and Community.
+import { useCoinRules } from '../lib/economy';
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate, } from 'react-router-dom';
 import { db, stories, story, WP_URL } from '../lib/data';
 import type { Content, Episode, Post, Reply, Story } from '../lib/types';
 import { ago, dayMonth, longDate } from '../lib/format';
 import { share, openExternal } from '../lib/platform';
-import { Bar, Empty, ErrorNote, Field, Icon, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
+import { Bar, Empty, GoldCoin, ErrorNote, Field, Icon, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
 
 export const ROOMS = ['Leadership', 'Hiring', 'Money', 'Sales', 'Work-life', 'Ask anything'];
 
@@ -22,6 +23,8 @@ export default function Discover() {
 }
 
 function Home() {
+  const { me } = useApp();
+  const rules = useCoinRules(me.tier);
   const { data, error, reload } = useLoad(stories);
   const { data: posts } = useLoad(() => db.list<Post>('community_posts', { order: ['created_at', false], limit: 3 }));
   const { data: extra } = useLoad(() => db.list<Content>('content', { order: ['created_at', false], limit: 100 }));
@@ -36,7 +39,7 @@ function Home() {
       <p className="k">Morning briefing · {longDate()}</p>
       {lead ? (
         <Link to={`/discover/news/${lead.id}`} style={{ display: 'block', marginTop: 12 }}>
-          {lead.image ? <img className="cover" src={lead.image} alt="" /> : <div className="cover" />}
+          {lead.image ? <img className="cover" src={lead.image} alt="" decoding="async" /> : <div className="cover" />}
           <p className="k" style={{ marginTop: 12 }}>{lead.category} · {lead.minutes} min</p>
           <h2 className="h2" style={{ marginTop: 4 }}>{lead.title}</h2>
           <p className="small" style={{ marginTop: 6 }}>{lead.excerpt}</p>
@@ -76,7 +79,7 @@ function Home() {
               </Link>
             ))}
           </div>
-          <p className="tiny" style={{ marginTop: 6 }}>Episodes 1 and 2 are free. After that, 20 coins an episode, yours for good.</p>
+          <p className="tiny" style={{ marginTop: 6 }}>The first {rules.freeEpisodes} episodes are free. After that, {rules.episode} coins an episode, yours for good.</p>
         </section>
       )}
 
@@ -123,7 +126,7 @@ function StoryRow({ s }: { s: Story }) {
   return (
     <Link to={`/discover/news/${s.id}`} style={{ alignItems: 'flex-start' }}>
       <span className="list__main"><span className="k">{s.category} · {s.minutes} min</span><span className="list__t" style={{ marginTop: 4 }}>{s.title}</span><span className="tiny">TSB Briefing · {dayMonth(s.date)}</span></span>
-      {s.image ? <img className="thumb" src={s.image} alt="" /> : <span className="thumb" />}
+      {s.image ? <img className="thumb" src={s.image} alt="" loading="lazy" decoding="async" /> : <span className="thumb" />}
     </Link>
   );
 }
@@ -159,7 +162,7 @@ function Read() {
       <Bar right={<button className="bar__btn" aria-label="Share" onClick={() => setSheet(true)}><Icon n="share" /></button>} />
       <p className="k">{data.category} · {data.minutes} min · {dayMonth(data.date)}</p>
       <h1 className="h1" style={{ margin: '8px 0 16px' }}>{data.title}</h1>
-      {data.image && <img className="cover" src={data.image} alt="" style={{ marginBottom: 18 }} />}
+      {data.image && <img className="cover" src={data.image} alt="" decoding="async" style={{ marginBottom: 18 }} />}
       <div className="article" dangerouslySetInnerHTML={{ __html: sanitize(data.html || `<p>${data.excerpt}</p>`) }} />
       <MidStoryAd />
       <button className="btn btn--block" style={{ marginTop: 20 }} onClick={() => setSheet(true)}><Icon n="share" s={18} />Share this story</button>
@@ -187,6 +190,7 @@ function sanitize(html: string) {
 
 function Community() {
   const { tier } = useApp();
+  const rules = useCoinRules(tier);
   const [room, setRoom] = useState('All');
   const [saved, setSaved] = useState(false);
   const { data, error, reload } = useLoad(() => db.list<Post>('community_posts', { order: ['created_at', false], limit: 200 }));
@@ -204,7 +208,7 @@ function Community() {
           {!list.length && <Empty title={saved ? 'No saved posts yet.' : 'Be the first to post here.'}><Link className="btn btn--fill" to="/community/new">Write a post</Link></Empty>}
         </div>
       )}
-      <p className="tiny" style={{ marginTop: 16 }}>Verified cardholders only. Post as yourself or a pseudonym; Premium shows a badge either way. Up to three posts a day earn 5 coins each.</p>
+      <p className="tiny" style={{ marginTop: 16 }}>Verified cardholders only. Post as yourself or a pseudonym; Premium shows a badge either way. Up to {rules.postCap} posts a day earn {rules.post} {rules.post === 1 ? 'coin' : 'coins'} each.</p>
     </div>
   );
 }
@@ -309,7 +313,7 @@ function Ad({ ad }: { ad?: Content }) {
   return (
     <div className="sponsored" style={{ margin: '12px 0' }}>
       <p className="k"><span>Sponsored · {ad.partner}</span><button className="u small" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--sub)' }} onClick={() => setWhy(true)}>Why am I seeing this?</button></p>
-      {ad.image_url ? <img className="cover" src={ad.image_url} alt="" /> : null}
+      {ad.image_url ? <img className="cover" src={ad.image_url} alt="" loading="lazy" decoding="async" /> : null}
       <p style={{ fontWeight: 600 }}>{ad.title}</p>
       <p className="small">{ad.summary}</p>
       {ad.link && <button className="btn btn--sm" style={{ justifySelf: 'start' }} onClick={() => openExternal(ad.link)}>Learn more</button>}
@@ -388,7 +392,8 @@ function Lesson() {
 // ---------- H3: story reader. Episodes 1–2 free, then 20 coins each, unlocked forever. ----------
 function StorySeries() {
   const id = Number(useLocation().pathname.split('/').pop());
-  const { toast } = useApp();
+  const { toast, me } = useApp();
+  const rules = useCoinRules(me.tier);
   const { data } = useLoad(async () => {
     const [st, eps, unl] = await Promise.all([db.one<Content>('content', { id }), db.list<Episode>('episodes', { eq: { story_id: id }, order: ['n', true] }), db.list<{ episode_id: number }>('unlocks')]);
     return { st, eps, open: new Set(unl.map((u) => u.episode_id)) };
@@ -398,9 +403,9 @@ function StorySeries() {
   if (!data) return <><Bar /><Skeleton /></>;
   if (!data.st) return <><Bar /><Empty title="Story not found." /></>;
   const read = (ep: Episode) => run(async () => {
-    const paid = ep.n > 2 && !data.open.has(ep.id);
+    const paid = ep.n > rules.freeEpisodes && !data.open.has(ep.id);
     const body = await db.rpc<string>('read_episode', { ep: ep.id });
-    if (paid) { data.open.add(ep.id); toast('Unlocked for 20 coins. It’s yours for good.'); }
+    if (paid) { data.open.add(ep.id); toast(`Unlocked for ${rules.episode} coins. It’s yours for good.`); }
     setReading({ ep, body });
   });
   if (reading) return (
@@ -419,11 +424,11 @@ function StorySeries() {
       <p className="small" style={{ marginTop: 6 }}>{data.st.summary}</p>
       <ul className="list" style={{ marginTop: 16 }}>
         {data.eps.map((ep) => {
-          const open = ep.n <= 2 || data.open.has(ep.id);
+          const open = ep.n <= rules.freeEpisodes || data.open.has(ep.id);
           return (
             <li key={ep.id}>
               <span className="av">{ep.n}</span>
-              <span className="list__main"><span className="list__t">{ep.title}</span><span className="list__s">{ep.n <= 2 ? 'Free' : open ? 'Unlocked' : '20 coins'}</span></span>
+              <span className="list__main"><span className="list__t">{ep.title}</span><span className="list__s">{ep.n <= rules.freeEpisodes ? 'Free' : open ? 'Unlocked' : <span className="amt"><GoldCoin s={14} />{rules.episode} coins</span>}</span></span>
               <button className="btn btn--sm" disabled={busy} onClick={() => { setErr(''); read(ep); }}>{open ? 'Read' : <><Icon n="lock" s={14} />Unlock</>}</button>
             </li>
           );

@@ -1,14 +1,16 @@
 // Admin in demo mode: a small in-memory stand-in for /api/admin so the screens can be previewed
 // before the Supabase keys are set. Nothing here is sent anywhere.
-import { DEMO_ID, demoStore } from './demo';
+import { DEMO_ID, demoCatalog, demoStore } from './demo';
+import { COIN_DEFAULTS } from './economy';
+import { phonePlan, phoneSettings } from './phone';
 
 type Row = Record<string, unknown>;
 const ago = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
 const ahead = (h: number) => new Date(Date.now() + h * 3600e3).toISOString();
-const SCREENS = ['overview', 'users', 'content', 'coins', 'therapy', 'community', 'affiliates', 'team'];
+const SCREENS = ['overview', 'users', 'phone', 'content', 'coins', 'therapy', 'community', 'affiliates', 'team'];
 const ROLES: Record<string, string[]> = {
   owner: SCREENS, admin: SCREENS.filter((s) => s !== 'team'), content: ['overview', 'content', 'community'],
-  support: ['overview', 'users', 'therapy', 'community'], finance: ['overview', 'coins', 'affiliates'],
+  support: ['overview', 'users', 'phone', 'therapy', 'community'], finance: ['overview', 'coins', 'affiliates'],
 };
 
 const people: Row[] = [
@@ -41,6 +43,10 @@ const affiliates: Row[] = [
 const team: Row[] = [{ email: 'ada@tsbcard.ng', role: 'content', name: 'Ada', added_by: 'bello.habeeb@gmail.com', created_at: ago(24 * 5) }];
 const log: Row[] = [{ id: 1, actor: 'bello.habeeb@gmail.com', action: 'team.add', target: 'ada@tsbcard.ng', detail: { role: 'content' }, created_at: ago(24 * 5) }];
 const addLog = (action: string, target: string, detail: Row = {}) => log.unshift({ id: Date.now(), actor: 'bello.habeeb@gmail.com', action, target, detail, created_at: new Date().toISOString() });
+const lines: Row[] = [
+  { id: 'pl1', number: '+2342013308812', owner: DEMO_ID, label: 'Lagos landline, bought Nov 2026', assigned_at: ago(24 * 25), paid_until: ahead(24 * 5), suspended: false, created_at: ago(24 * 26), usage: { calls: 41, missed: 9, out: 4, minutes: 118, cost: 1240 } },
+  { id: 'pl2', number: '+2342013308813', owner: null, label: 'Lagos landline, bought Nov 2026', settings: {}, assigned_at: null, paid_until: null, suspended: false, created_at: ago(24 * 26), usage: { calls: 0, missed: 0, out: 0, minutes: 0, cost: 0 } },
+];
 const nameOf = (id: unknown) => String(people.find((p) => p.id === id)?.name || '');
 
 export function demoAdmin(b: Row): unknown {
@@ -126,6 +132,45 @@ export function demoAdmin(b: Row): unknown {
       addLog('team.add', String(b.email), { role: b.role }); return { ok: true };
     }
     case 'team-remove': { const i = team.findIndex((t) => t.email === b.email); if (i >= 0) team.splice(i, 1); addLog('team.remove', String(b.email)); return { ok: true }; }
+    case 'phone': return {
+      plan: phonePlan(COIN_DEFAULTS, demoCatalog),
+      lines: lines.map((l) => ({ ...l, settings: l.id === 'pl1' ? (demoStore.phone_lines[0] as Row)?.settings ?? {} : l.settings || {}, member: l.owner ? people.find((p) => p.id === l.owner) || null : null })),
+      currency: 'NGN', keys: { webhook: false, callback: false, transcripts: false, insights: false }, callbackUrl: '',
+    };
+    case 'phone-add': {
+      const nums = String(b.numbers || '').split(/[\s,;]+/).filter(Boolean);
+      if (!nums.length) throw new Error('Paste the numbers you bought on Africa’s Talking, like +2342019991234.');
+      for (const n of nums) lines.push({ id: 'pl' + Date.now() + n, number: n, owner: null, label: b.label || '', settings: {}, assigned_at: null, paid_until: null, suspended: false, created_at: new Date().toISOString(), usage: { calls: 0, missed: 0, out: 0, minutes: 0, cost: 0 } });
+      addLog('phone.add', nums.join(',')); return { added: nums.length };
+    }
+    case 'phone-assign': {
+      const p = people.find((x) => x.id === b.user)!;
+      if (p.tier !== 'premium') throw new Error('Business numbers are for Premium members. Move them to Premium first.');
+      if (lines.some((l) => l.owner === p.id)) throw new Error(`${p.name} already has a number. Release it first.`);
+      Object.assign(lines.find((l) => l.id === b.id)!, { owner: p.id, assigned_at: new Date().toISOString(), paid_until: ahead(24 * 30), suspended: false });
+      addLog('phone.assign', String(b.id), { user: p.id }); return { ok: true };
+    }
+    case 'phone-release': Object.assign(lines.find((l) => l.id === b.id)!, { owner: null, assigned_at: null, paid_until: null, suspended: false, settings: {} }); addLog('phone.release', String(b.id)); return { ok: true };
+    case 'phone-label': lines.find((l) => l.id === b.id)!.label = b.label; return { ok: true };
+    case 'phone-settings': {
+      const l = lines.find((x) => x.id === b.id)!;
+      const settings = phoneSettings(b.settings as Row);
+      if (l.id === 'pl1' && demoStore.phone_lines[0]) (demoStore.phone_lines[0] as Row).settings = settings; else l.settings = settings;
+      addLog('phone.settings', String(l.number)); return { settings };
+    }
+    case 'phone-days': {
+      const l = lines.find((x) => x.id === b.id)!;
+      l.paid_until = new Date(Math.max(Date.now(), Date.parse(String(l.paid_until || '')) || 0) + Number(b.days) * 864e5).toISOString();
+      if (l.id === 'pl1' && demoStore.phone_lines[0]) (demoStore.phone_lines[0] as Row).paid_until = l.paid_until;
+      addLog('phone.days', String(l.number), { days: b.days }); return { paid_until: l.paid_until };
+    }
+    case 'phone-suspend': {
+      const l = lines.find((x) => x.id === b.id)!;
+      l.suspended = b.suspended === true;
+      if (l.id === 'pl1' && demoStore.phone_lines[0]) (demoStore.phone_lines[0] as Row).suspended = l.suspended;
+      addLog(l.suspended ? 'phone.suspend' : 'phone.resume', String(l.number)); return { suspended: l.suspended };
+    }
+    case 'phone-remove': { const i = lines.findIndex((l) => l.id === b.id); if (lines[i]?.owner) throw new Error('Release the number before removing it.'); lines.splice(i, 1); return { ok: true }; }
     case 'log': return { log };
   }
   throw new Error('Unknown action');

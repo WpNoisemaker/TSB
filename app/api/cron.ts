@@ -1,6 +1,8 @@
-// Daily at 06:30 UTC (07:30 in Lagos): yesterday's card-visit digest, bill reminders, and the morning briefing.
+// Daily at 06:30 UTC (07:30 in Lagos): yesterday's card-visit digest, bill reminders, the morning briefing,
+// and the business line's housekeeping (recordings past 90 days, unfinished transcripts, renewal reminders).
 import type { VercelRequest } from '@vercel/node';
 import { db, env, handle, HttpError, notify } from '../server/lib.js';
+import { expireRecordings, processPending } from '../server/phone.js';
 
 export default handle(async (req: VercelRequest) => {
   if (!env.cronSecret || req.headers.authorization !== `Bearer ${env.cronSecret}`) throw new HttpError(401, 'Not allowed');
@@ -21,5 +23,14 @@ export default handle(async (req: VercelRequest) => {
     for (const b of (bills || []).filter((x) => x.owner === p.id)) { await notify(p.id, 'private', `${b.name} is due ${b.due_day === day ? 'today' : 'tomorrow'}.`, '/me/money'); sent++; }
     if (p.notify?.briefing !== false) await notify(p.id, 'briefing', 'Your morning briefing is ready.', '/discover');
   }
-  return { ok: true, sent };
+  // Business line.
+  const expired = await expireRecordings().catch((e) => { console.error('expire', e); return 0; });
+  const processed = await processPending(undefined, 10).catch(() => 0);
+  const { data: lines } = await db().from('phone_lines').select('owner, number, paid_until').not('owner', 'is', null).not('paid_until', 'is', null).eq('suspended', false);
+  for (const l of lines || []) {
+    const left = Math.ceil((Date.parse(l.paid_until) - Date.now()) / 864e5);
+    if (left === 3) { await notify(l.owner, 'phone', `Your business line ${l.number} is paid for 3 more days. Renew it with coins in Me → Business line.`, '/me/phone'); sent++; }
+    if (left === 0) { await notify(l.owner, 'phone', `Your business line ${l.number} has stopped taking calls. Renew it with coins to switch it back on; your number is kept for you.`, '/me/phone'); sent++; }
+  }
+  return { ok: true, sent, expired, processed };
 });

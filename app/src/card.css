@@ -1,6 +1,7 @@
 /* Card twin: same drawing as the website (wordpress/tsb-theme main.css), CR80 proportions. */
 .card { position: relative; display: block; width: 100%; aspect-ratio: 85.6 / 54; border-radius: 3.6% / 5.7%; color: #fff; overflow: hidden; font-family: var(--body); container-type: inline-size; isolation: isolate; box-shadow: 0 30px 60px -22px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.07); }
-.card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.12) 48%, transparent 60%) 170% 0/260% 100% no-repeat; animation: shine 4.8s ease-in-out infinite; z-index: 3; pointer-events: none; }
+/* The sheen moves with transform only, so it runs on the GPU instead of repainting the card every frame. */
+.card::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 100%; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.12) 50%, transparent 70%); transform: translateX(-100%); animation: shine 4.8s ease-in-out infinite; will-change: transform; z-index: 3; pointer-events: none; }
 .card--vertical { aspect-ratio: 54 / 85.6; border-radius: 5.7% / 3.6%; }
 .card--pro { background: radial-gradient(120% 90% at 85% 0%, #2B2C31 0%, transparent 60%), linear-gradient(160deg, #1E1F23 0%, #121316 50%, #0B0B0D 100%); }
 .card--premium { clip-path: polygon(0 0, 86% 0, 100% 22%, 100% 100%, 0 100%); box-shadow: none; }
@@ -108,7 +109,7 @@
 .card--sb.card--sb.card--vertical .card__qr { width: 40cqw; height: 40cqw; }
 .card--sb.card--vertical .sb__scan small { font-size: 2.6cqw; }
 .card--sb.card--vertical.card--back .sb__tag { bottom: 12%; font-size: 3.6cqw; }
-@keyframes shine { 0%, 60% { background-position: 170% 0; } 100% { background-position: -70% 0; } }
+@keyframes shine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 .twin { perspective: 1400px; display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
 .twin__in { position: relative; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.2,.7,.1,1); }
 .twin--flipped .twin__in { transform: rotateY(180deg); }

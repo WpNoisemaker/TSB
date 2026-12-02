@@ -157,6 +157,24 @@ Cardholders turn notifications on under **Me → Notifications**. On iPhone, the
 
 **The daily 7:30 job.** This sends the visit summary, bill reminders and the morning briefing. It's already scheduled in `vercel.json` and needs only `CRON_SECRET`. It runs on the free plan.
 
+## Business phone line (Premium)
+
+Each Premium member can get a Nigerian business number with a greeting, business hours, forwarding, a call queue with hold music, recordings (kept 90 days), transcripts, voicemail, a caller menu (“press 1 for sales”) and Smart Analytics. Numbers come from **Africa's Talking**, which sells Nigerian numbers with programmable voice (about ₦7,000 + VAT a month per number, ₦6,000 set-up on MTN; incoming calls about ₦5 a minute, outgoing ₦15 to ₦20). Twilio doesn't sell Nigerian numbers.
+
+1. Make an account at [africastalking.com](https://account.africastalking.com), create a live app, and add credit.
+2. Buy numbers: **Voice → Phone numbers → Request a number** (Nigeria). Their team may ask for your CAC documents.
+3. In Vercel add `PHONE_WEBHOOK_KEY` (any long random string), plus `AT_USERNAME` (your app's username) and `AT_API_KEY` (Settings → API key) for “Call back” from the app. Redeploy.
+4. Open **TSB Admin → Phone numbers**, paste the numbers, and copy the callback URL shown there into each number in Africa's Talking (**Voice → Phone numbers → Actions → Callback**).
+5. Assign a number to a Premium member. Their profile phone becomes the first forwarding number, and they get a notification.
+
+Optional:
+- **Transcripts:** `OPENAI_API_KEY` from [platform.openai.com](https://platform.openai.com/api-keys). Without it, calls are still recorded.
+- **“What callers want” in Smart Analytics:** `ANTHROPIC_API_KEY` from [console.anthropic.com](https://console.anthropic.com). Without it, the rest of Smart Analytics still works.
+
+**Price.** The whole line is free for 30 days from a member's first number, then ₦25,000 a month, paid in coins (5,625 coins at the best bundle rate; a Premium member earns about 450 coins a month, so most will buy coins). The naira price and free days come from the TSB prices (`catalog.phone`: `price`, `trial_days`); the app turns the price into coins at the best bundle rate. If the catalog has no phone price, the `coin_rules` fallbacks `phone_line_coins`, `phone_line_trial_days` and `phone_line_days` apply. An unpaid or suspended line refuses calls but keeps its number, settings and history. In Admin → Phone numbers the team can edit any member's greeting, menu, hours and forwarding, add or remove paid days, and suspend or resume a line. Recordings older than 90 days are deleted by the daily job; the call and its transcript stay in the history.
+
+To pick up a caller who's on hold, the member calls their own business number from a forwarding phone.
+
 ## Admin
 
 Open **tsbcard.vercel.app/admin** and sign in with your `OWNER_EMAIL`. From there you can manage members, cards, content, coins, therapy, Community reports and affiliate payouts, and add team members under **Team**. Each role only sees its own screens.

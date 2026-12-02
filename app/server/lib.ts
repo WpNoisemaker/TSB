@@ -20,6 +20,13 @@ export const env = {
   vapidPublic: process.env.VITE_VAPID_PUBLIC_KEY || '',
   vapidPrivate: process.env.VAPID_PRIVATE_KEY || '',
   cronSecret: process.env.CRON_SECRET || '',
+  // Premium business line (Africa's Talking). PHONE_WEBHOOK_KEY goes in each number's callback URL.
+  phoneKey: (process.env.PHONE_WEBHOOK_KEY || '').trim(),
+  atUsername: (process.env.AT_USERNAME || '').trim(),
+  atKey: (process.env.AT_API_KEY || '').trim(),
+  openaiKey: (process.env.OPENAI_API_KEY || '').trim(),           // call transcripts
+  transcribeModel: process.env.TRANSCRIBE_MODEL || 'gpt-4o-transcribe',
+  anthropicKey: (process.env.ANTHROPIC_API_KEY || '').trim(),     // Smart Analytics summaries of what callers ask for
   ownerEmail: (process.env.OWNER_EMAIL || '').trim().toLowerCase(), // opens app.tsbcard.ng/admin with every right
 };
 
@@ -177,4 +184,11 @@ export async function notify(owner: string, kind: string, text: string, link = '
   await db().from('notifications').insert({ owner, kind, text, link });
   const { pushTo } = await import('./push.js');
   await pushTo(owner, kind, text, link).catch((e) => console.error('push', e));
+}
+
+/** The coin economy (coin_rules table): every amount earned, charged or sold. Edit the table to tune it. */
+export async function coinRules(): Promise<Record<string, number>> {
+  const { data, error } = await db().from('coin_rules').select('key, value');
+  if (error) throw new HttpError(500, 'Could not read the coin rules.');
+  return Object.fromEntries((data || []).map((r: { key: string; value: number }) => [r.key, r.value]));
 }
