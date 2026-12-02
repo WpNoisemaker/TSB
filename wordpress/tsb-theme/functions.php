@@ -13,6 +13,17 @@ add_action(
 		add_theme_support( 'post-thumbnails' );
 		add_theme_support( 'html5', array( 'search-form', 'gallery', 'caption', 'style', 'script' ) );
 		add_theme_support( 'woocommerce' );
+		register_nav_menus(
+			array(
+				'primary'  => 'Main menu (header)',
+				'more'     => 'Small links (phone menu)',
+				'footer_1' => 'Footer column 1',
+				'footer_2' => 'Footer column 2',
+				'footer_3' => 'Footer column 3',
+				'footer_4' => 'Footer column 4',
+				'legal'    => 'Footer legal links',
+			)
+		);
 	}
 );
 
@@ -28,6 +39,12 @@ add_action(
 		}
 		wp_enqueue_style( 'tsb', get_theme_file_uri( 'assets/css/main.css' ), array(), $v( 'assets/css/main.css' ) );
 		wp_enqueue_script( 'tsb', get_theme_file_uri( 'assets/js/main.js' ), array(), $v( 'assets/js/main.js' ), array( 'strategy' => 'defer' ) );
+		// The design's standalone pages and the moving illustrations (How it works, Business phone).
+		wp_enqueue_style( 'tsb-pages', get_theme_file_uri( 'assets/css/pages.css' ), array( 'tsb' ), $v( 'assets/css/pages.css' ) );
+		if ( is_page( array( 'how-it-works', 'business-phone', 'community' ) ) ) {
+			wp_enqueue_style( 'tsb-scenes', get_theme_file_uri( 'assets/css/scenes.css' ), array( 'tsb-pages' ), $v( 'assets/css/scenes.css' ) );
+			wp_enqueue_script( 'tsb-scenes', get_theme_file_uri( 'assets/js/scenes.js' ), array(), $v( 'assets/js/scenes.js' ), array( 'strategy' => 'defer' ) );
+		}
 
 		if ( is_page( 'order' ) ) {
 			wp_enqueue_script( 'tsb-order', get_theme_file_uri( 'assets/js/order.js' ), array(), $v( 'assets/js/order.js' ), array( 'strategy' => 'defer' ) );
@@ -237,6 +254,23 @@ function tsb_icon( string $name, int $size = 18 ): string {
 		'link'     => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 		'menu'     => '<path d="M4 7h16M4 12h16M4 17h16"/>',
 		'chevron-down' => '<path d="M5 9l7 7 7-7"/>',
+		'chevron'  => '<path d="M9 5l7 7-7 7"/>',
+		'phone'    => '<path d="M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3L20 15.5V19a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+		'heart'    => '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+		'chat'     => '<path d="M4 5h16v11H9l-5 4z"/>',
+		'share'    => '<path d="M12 4v11M7.5 8.5L12 4l4.5 4.5M5 13v7h14v-7"/>',
+		'mic'      => '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+		'chart'    => '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+		'pin'      => '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+		'play'     => '<path d="M8 5.5v13l10.5-6.5z"/>',
+		'clock'    => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+		'music'    => '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+		'text'     => '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+		'eye'      => '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+		'save'     => '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5M17.5 14v6M14.5 17h6"/>',
+		'instagram' => '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>',
+		'tiktok'   => '<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5M14 4c.4 2.6 2.2 4.2 5 4.5"/>',
+		'x-logo'   => '<path d="M4.5 4.5l15 15M19.5 4.5l-6.2 6.6M10.7 12.9L4.5 19.5"/>',
 	);
 	return sprintf(
 		'<svg class="icon" width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%2$s</svg>',
@@ -247,37 +281,226 @@ function tsb_icon( string $name, int $size = 18 ): string {
 
 /* ---------- Menu ---------- */
 
-/** Main menu: label, url, current. "Cards" opens a short list on mobile. */
-function tsb_menu_main(): array {
-	$news = is_home() || is_singular( 'post' ) || is_category();
+/**
+ * Menus. Each one can be edited in Appearance → Menus; until a menu is set there, the built-in list below is used.
+ * The built-in lists are also copied into Appearance → Menus once, so there is something to edit from day one.
+ */
+
+/** The built-in main menu: [label, url or page slug, children]. */
+function tsb_menu_defaults(): array {
 	return array(
-		array( 'label' => 'Home', 'url' => home_url( '/' ), 'on' => is_front_page() ),
-		array(
-			'label' => 'Cards',
-			'url'   => tsb_url( 'cards' ),
-			'on'    => is_page( 'cards' ),
-			'sub'   => array(
-				array( 'Compare Pro and Premium', tsb_url( 'cards' ), '' ),
-				array( 'Order TSB Pro', add_query_arg( 'tier', 'pro', tsb_url( 'order' ) ), tsb_price( 'pro' ) ),
-				array( 'Order TSB Premium', add_query_arg( 'tier', 'premium', tsb_url( 'order' ) ), tsb_price( 'premium' ) ),
+		'primary'  => array(
+			array( 'Home', '/' ),
+			array(
+				'Cards',
+				'cards',
+				array(
+					array( 'Compare Pro and Premium', 'cards' ),
+					array( 'Order TSB Pro', 'order?tier=pro' ),
+					array( 'Order TSB Premium', 'order?tier=premium' ),
+				),
 			),
+			array( 'How it works', 'how-it-works' ),
+			array( 'The app', 'app' ),
+			array( 'Business phone', 'business-phone' ),
+			array( 'Cases', 'cases' ),
+			array( 'Business news', 'blog' ),
 		),
-		array( 'label' => 'How it works', 'url' => tsb_url( 'how-it-works' ), 'on' => is_page( 'how-it-works' ) ),
-		array( 'label' => 'The app', 'url' => tsb_url( 'app' ), 'on' => is_page( 'app' ) || is_page( 'email' ) ),
-		array( 'label' => 'Cases', 'url' => tsb_url( 'cases' ), 'on' => is_page( 'cases' ) ),
-		array( 'label' => 'Business news', 'url' => tsb_url( 'blog' ), 'on' => $news && ! tsb_is_corner() ),
+		'more'     => array( array( 'Community', 'community' ), array( 'The Corner', 'the-corner' ), array( 'Affiliates', 'affiliates' ), array( 'Delivery', 'delivery' ) ),
+		'footer_1' => array( 'Cards', array( array( 'TSB Pro', 'order?tier=pro' ), array( 'TSB Premium', 'order?tier=premium' ), array( 'Cases', 'cases' ) ) ),
+		'footer_2' => array( 'App', array( array( 'How it works', 'how-it-works' ), array( 'The app', 'app' ), array( 'Business phone', 'business-phone' ), array( 'Business news', 'blog' ), array( 'Community', 'community' ) ) ),
+		'footer_3' => array( 'Company', array( array( 'About TSB', 'about' ), array( 'PR services', 'pr-services' ), array( 'The Corner', 'the-corner' ), array( 'Affiliates', 'affiliates' ) ) ),
+		'footer_4' => array( 'Help', array( array( 'Delivery', 'delivery' ), array( 'Ordering more', 'ordering-more' ), array( 'Sign in', 'account' ), array( 'WhatsApp us', 'whatsapp' ) ) ),
+		'legal'    => array( 'Legal', array( array( 'Privacy', 'privacy' ), array( 'Terms', 'terms' ), array( 'Delivery', 'delivery' ) ) ),
 	);
 }
 
-/** The smaller links under the main menu. */
-function tsb_menu_more(): array {
+/** A built-in target ("/", a page slug, "slug?tier=x" or "whatsapp") as a full URL. */
+function tsb_menu_target( string $t ): string {
+	if ( '/' === $t ) {
+		return home_url( '/' );
+	}
+	if ( 'whatsapp' === $t ) {
+		return tsb_link( 'whatsapp' );
+	}
+	$q = '';
+	if ( str_contains( $t, '?' ) ) {
+		list( $t, $q ) = explode( '?', $t, 2 );
+	}
+	$u = tsb_url( $t );
+	if ( $q ) {
+		parse_str( $q, $args );
+		$u = add_query_arg( $args, $u );
+	}
+	return $u;
+}
+
+/** Is this URL the page being shown? */
+function tsb_menu_is_on( string $url, int $object_id = 0 ): bool {
+	if ( $object_id && is_page( $object_id ) ) {
+		return true;
+	}
+	if ( str_contains( $url, '?' ) || str_contains( $url, 'wa.me' ) ) {
+		return false;
+	}
+	$here = untrailingslashit( strtok( home_url( add_query_arg( array() ) ), '?' ) );
+	$url  = untrailingslashit( $url );
+	if ( untrailingslashit( home_url( '/' ) ) === $url ) {
+		return is_front_page();
+	}
+	if ( untrailingslashit( tsb_url( 'blog' ) ) === $url ) {
+		return ( is_home() || is_singular( 'post' ) || is_category() ) && ! tsb_is_corner();
+	}
+	if ( untrailingslashit( tsb_url( 'the-corner' ) ) === $url && tsb_is_corner() ) {
+		return true;
+	}
+	return $here === $url;
+}
+
+/** Turn one menu link into the theme's shape: label, url, on, sub, small, blank. */
+function tsb_menu_link( string $label, string $url, int $object_id = 0, string $small = '' ): array {
+	if ( untrailingslashit( $url ) === untrailingslashit( tsb_url( 'account' ) ) && is_user_logged_in() && in_array( strtolower( $label ), array( 'sign in', 'your account' ), true ) ) {
+		$label = 'Your account';
+	}
+	if ( '' === $small && preg_match( '/[?&]tier=(pro|premium)/', $url, $m ) ) {
+		$small = tsb_price( $m[1] );
+	}
+	$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 	return array(
-		array( 'label' => 'Community', 'url' => tsb_url( 'community' ), 'on' => is_page( 'community' ) ),
-		array( 'label' => 'The Corner', 'url' => tsb_url( 'the-corner' ), 'on' => is_page( 'the-corner' ) || tsb_is_corner() ),
-		array( 'label' => 'Affiliates', 'url' => tsb_url( 'affiliates' ), 'on' => is_page( 'affiliates' ) ),
-		array( 'label' => 'Delivery', 'url' => tsb_url( 'delivery' ), 'on' => is_page( 'delivery' ) ),
+		'label' => $label,
+		'url'   => $url,
+		'on'    => tsb_menu_is_on( $url, $object_id ),
+		'small' => $small,
+		'blank' => $host && wp_parse_url( home_url(), PHP_URL_HOST ) !== $host,
+		'sub'   => array(),
 	);
 }
+
+/** The links of a menu location as a tree (one level of children), or null when no menu is set there. */
+function tsb_menu_items( string $location ): ?array {
+	$locs = get_nav_menu_locations();
+	if ( empty( $locs[ $location ] ) ) {
+		return null;
+	}
+	$items = wp_get_nav_menu_items( $locs[ $location ] );
+	if ( ! $items ) {
+		return null;
+	}
+	$out = array();
+	foreach ( $items as $it ) {
+		if ( ! (int) $it->menu_item_parent ) {
+			$out[ $it->ID ] = tsb_menu_link( $it->title, $it->url, 'page' === $it->object ? (int) $it->object_id : 0, (string) $it->description );
+		}
+	}
+	foreach ( $items as $it ) {
+		$parent = (int) $it->menu_item_parent;
+		if ( $parent && isset( $out[ $parent ] ) ) {
+			$out[ $parent ]['sub'][] = tsb_menu_link( $it->title, $it->url, 'page' === $it->object ? (int) $it->object_id : 0, (string) $it->description );
+		}
+	}
+	return array_values( $out );
+}
+
+/** Built-in links in the theme's shape. */
+function tsb_menu_from_defaults( array $list ): array {
+	$out = array();
+	foreach ( $list as $l ) {
+		$link = tsb_menu_link( $l[0], tsb_menu_target( $l[1] ) );
+		foreach ( $l[2] ?? array() as $c ) {
+			$link['sub'][] = tsb_menu_link( $c[0], tsb_menu_target( $c[1] ) );
+		}
+		$out[] = $link;
+	}
+	return $out;
+}
+
+/** Main menu. An item with children opens a short list on phones. */
+function tsb_menu_main(): array {
+	return tsb_menu_items( 'primary' ) ?? tsb_menu_from_defaults( tsb_menu_defaults()['primary'] );
+}
+
+/** The smaller links under the main menu on phones. */
+function tsb_menu_more(): array {
+	return tsb_menu_items( 'more' ) ?? tsb_menu_from_defaults( tsb_menu_defaults()['more'] );
+}
+
+/** A footer column: [heading, links]. The heading is the menu's name in Appearance → Menus. */
+function tsb_menu_footer( string $location ): array {
+	$d     = tsb_menu_defaults()[ $location ];
+	$items = tsb_menu_items( $location );
+	if ( null === $items ) {
+		return array( $d[0], tsb_menu_from_defaults( $d[1] ) );
+	}
+	$locs = get_nav_menu_locations();
+	$menu = wp_get_nav_menu_object( $locs[ $location ] );
+	return array( $menu ? $menu->name : $d[0], $items );
+}
+
+/** An <a> for a menu link. */
+function tsb_menu_a( array $m, string $class = '' ): string {
+	return sprintf(
+		'<a href="%s"%s%s%s>%s</a>',
+		esc_url( $m['url'] ),
+		$class ? ' class="' . esc_attr( $class ) . '"' : '',
+		$m['on'] ? ' aria-current="page"' : '',
+		$m['blank'] ? ' target="_blank" rel="noopener"' : '',
+		esc_html( $m['label'] )
+	);
+}
+
+/** Copy the built-in menus into Appearance → Menus once, so they can be edited there. */
+function tsb_seed_menus(): void {
+	if ( get_option( 'tsb_menus_seeded' ) || ! function_exists( 'wp_create_nav_menu' ) ) {
+		return;
+	}
+	update_option( 'tsb_menus_seeded', 1 );
+	$names = array(
+		'primary'  => 'Main menu',
+		'more'     => 'Phone menu, small links',
+		'footer_1' => 'Cards',
+		'footer_2' => 'App',
+		'footer_3' => 'Company',
+		'footer_4' => 'Help',
+		'legal'    => 'Legal',
+	);
+	$locs = get_theme_mod( 'nav_menu_locations', array() );
+	$add  = function ( int $menu, array $l, int $parent = 0 ) use ( &$add ) {
+		$t    = $l[1];
+		$page = ( '/' !== $t && 'whatsapp' !== $t && ! str_contains( $t, '?' ) && 'blog' !== $t ) ? get_page_by_path( $t ) : null;
+		$args = array(
+			'menu-item-title'     => $l[0],
+			'menu-item-status'    => 'publish',
+			'menu-item-parent-id' => $parent,
+		);
+		if ( $page ) {
+			$args += array( 'menu-item-type' => 'post_type', 'menu-item-object' => 'page', 'menu-item-object-id' => $page->ID );
+		} else {
+			$args += array( 'menu-item-type' => 'custom', 'menu-item-url' => tsb_menu_target( $t ) );
+		}
+		$id = wp_update_nav_menu_item( $menu, 0, $args );
+		foreach ( $l[2] ?? array() as $c ) {
+			if ( ! is_wp_error( $id ) ) {
+				$add( $menu, $c, (int) $id );
+			}
+		}
+	};
+	foreach ( tsb_menu_defaults() as $loc => $d ) {
+		if ( ! empty( $locs[ $loc ] ) || wp_get_nav_menu_object( $names[ $loc ] ) ) {
+			continue;
+		}
+		$menu = wp_create_nav_menu( $names[ $loc ] );
+		if ( is_wp_error( $menu ) ) {
+			continue;
+		}
+		foreach ( 'primary' === $loc || 'more' === $loc ? $d : $d[1] as $l ) {
+			$add( (int) $menu, $l );
+		}
+		$locs[ $loc ] = (int) $menu;
+	}
+	set_theme_mod( 'nav_menu_locations', $locs );
+}
+add_action( 'admin_init', 'tsb_seed_menus' );
+add_action( 'after_switch_theme', 'tsb_seed_menus' );
 
 /** A profile from The Corner (posts in the "The Corner" category). */
 function tsb_is_corner(): bool {
@@ -292,6 +515,23 @@ function tsb_section_head( string $label, string $title, string $lede = '' ): vo
 		wp_kses_post( $title ),
 		$lede ? '<p class="lede">' . wp_kses_post( $lede ) . '</p>' : ''
 	);
+}
+
+/** A setting from TSB Core as a number, with a fallback for an older plugin. */
+function tsb_num( string $key, int $fallback ): int {
+	$s = function_exists( 'tsb_settings' ) ? tsb_settings() : array();
+	return isset( $s[ $key ] ) && (int) $s[ $key ] > 0 ? (int) $s[ $key ] : $fallback;
+}
+
+/** Social profiles for the footer: [icon, label, url]. Empty URLs are left out. */
+function tsb_socials(): array {
+	$s   = function_exists( 'tsb_settings' ) ? tsb_settings() : array();
+	$all = array(
+		array( 'instagram', 'Instagram', $s['instagram_url'] ?? 'https://www.instagram.com/tsbcard' ),
+		array( 'tiktok', 'TikTok', $s['tiktok_url'] ?? 'https://www.tiktok.com/@tsbcard' ),
+		array( 'x-logo', 'X', $s['x_url'] ?? 'https://x.com/tsbcard' ),
+	);
+	return array_values( array_filter( $all, fn( $a ) => '' !== (string) $a[2] ) );
 }
 
 /** "4 min read", from the post's word count. */
@@ -324,4 +564,16 @@ add_action(
 		}
 	},
 	5
+);
+
+/** Pages built from the design's standalone page template (TSBSitePages) get the "dp" body class. */
+add_filter(
+	'body_class',
+	function ( array $c ): array {
+		$slugs = array( 'how-it-works', 'business-phone', 'cases', 'community', 'the-corner', 'about', 'pr-services', 'delivery', 'ordering-more', 'cards', 'app', 'email', 'privacy', 'terms', 'affiliates' );
+		if ( is_page( $slugs ) || is_home() || is_category() ) {
+			$c[] = 'dp';
+		}
+		return $c;
+	}
 );

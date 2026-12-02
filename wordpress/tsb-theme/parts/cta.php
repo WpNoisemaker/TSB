@@ -1,5 +1,5 @@
 <?php
-/** Closing call to action. $args: t, d, b (button label), url. Defaults to "Be remembered." */
+/** Closing call to action, a full-width grey band above the footer. $args: t, d, b (button label), url. Defaults to "Be remembered." */
 defined( 'ABSPATH' ) || exit;
 $a = array_merge(
 	array(
@@ -11,10 +11,10 @@ $a = array_merge(
 	(array) ( $args ?? array() )
 );
 ?>
-<section class="wrap">
-	<div class="pcta">
-		<div><h2 class="h3"><?php echo esc_html( $a['t'] ); ?></h2><p><?php echo esc_html( $a['d'] ); ?></p></div>
-		<div class="pcta__btns">
+<section class="pband">
+	<div class="wrap pband__in">
+		<div class="pband__txt"><h2><?php echo esc_html( $a['t'] ); ?></h2><p><?php echo esc_html( $a['d'] ); ?></p></div>
+		<div class="pband__btns">
 			<a class="btn btn--dark" href="<?php echo esc_url( $a['url'] ); ?>"><?php echo esc_html( $a['b'] ); ?></a>
 			<a class="btn btn--line" href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener"><?php echo tsb_icon( 'whatsapp', 18 ); // phpcs:ignore ?>WhatsApp us</a>
 		</div>

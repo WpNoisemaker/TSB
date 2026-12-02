@@ -45,4 +45,5 @@ $rows = array(
 	<?php get_template_part( 'parts/versus' ); ?>
 </section>
 <?php
+get_template_part( 'parts/cta' );
 get_footer();

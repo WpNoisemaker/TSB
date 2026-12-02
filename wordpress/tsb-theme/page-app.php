@@ -23,4 +23,5 @@ $app = tsb_link( 'app' );
 	<p class="note">Install it from your browser: open <a class="link" href="<?php echo esc_url( $app ); ?>"><?php echo esc_html( wp_parse_url( $app, PHP_URL_HOST ) ); ?></a> on your phone and choose “Add to Home Screen”.</p>
 </section>
 <?php
+get_template_part( 'parts/cta' );
 get_footer();

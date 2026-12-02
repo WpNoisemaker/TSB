@@ -16,6 +16,18 @@ function tsb_setting_fields(): array {
 			'premium_reorder'  => array( 'Premium reorder price', 280000 ),
 			'upgrade_credit'   => array( 'Pro credit when upgrading to Premium', 50000 ),
 		),
+		'Business phone (Premium)'     => array(
+			'phone_monthly_naira'   => array( 'Business Phone System, per month after the free days (naira)', 25000 ),
+			'phone_trial_days'      => array( 'Free days for a new business line', 30 ),
+			'phone_recording_days'  => array( 'Days recordings are kept', 90 ),
+		),
+		'Footer'                       => array(
+			'foot_heading'     => array( 'Big line at the top of the footer', 'Be remembered.' ),
+			'foot_company'     => array( 'Company line', 'TSB Card is a product of Tech Utility Tools' ),
+			'foot_company_2'   => array( 'Second company line', 'A Communications Technology Solutions Company' ),
+			'foot_city'        => array( 'City', 'Abuja, Nigeria' ),
+			'social_handle'    => array( 'Social handle shown by the icons', '@tsbcard' ),
+		),
 		'Affiliates'                   => array(
 			'affiliate_rate'   => array( 'Commission on each paid order (%)', 10 ),
 		),
@@ -31,6 +43,9 @@ function tsb_setting_fields(): array {
 			'play_store_url'   => array( 'Google Play link (optional)', '' ),
 			'whatsapp'         => array( 'WhatsApp number', '+2349039498519' ),
 			'email_domain'     => array( 'Pro email domain', 'tsbcard.ng' ),
+			'instagram_url'    => array( 'Instagram', 'https://www.instagram.com/tsbcard' ),
+			'tiktok_url'       => array( 'TikTok', 'https://www.tiktok.com/@tsbcard' ),
+			'x_url'            => array( 'X (Twitter)', 'https://x.com/tsbcard' ),
 			'adobe_kit'        => array( 'Adobe Fonts kit ID for Halyard Display (optional)', '' ),
 		),
 		'App connection'               => array(
@@ -108,7 +123,7 @@ function tsb_settings_page(): void {
 		delete_transient( 'tsb_notice_' . get_current_user_id() );
 		printf( '<div class="notice notice-%s"><p>%s</p></div>', $notice[0] ? 'success' : 'error', esc_html( $notice[1] ) );
 	}
-	echo '<p>Prices and links set here show on the website and in the app.</p><form method="post" action="options.php">';
+	echo '<p>Prices and links set here show on the website and in the app. To change the menus, go to Appearance → Menus.</p><form method="post" action="options.php">';
 	settings_fields( 'tsb' );
 	foreach ( tsb_setting_fields() as $group => $fields ) {
 		echo '<h2>' . esc_html( $group ) . '</h2>';

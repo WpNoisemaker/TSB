@@ -35,4 +35,5 @@ $d = tsb_email_domain();
 	<div class="callout"><b>Your inbox stays yours</b><p>TSB shows the conversations that started on your page or at your TSB address. It never reads the rest of your inbox, and people who email you from your page see only your reply, from your own address.</p></div>
 </section>
 <?php
+get_template_part( 'parts/cta' );
 get_footer();
