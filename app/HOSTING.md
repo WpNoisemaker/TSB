@@ -178,9 +178,11 @@ The sign-in screen offers two ways in:
    It creates the account already confirmed (no email link to click) and sets the password. Safe to run again to change the password.
 3. Open **/admin**, enter the email and password, and press **Sign in**.
 
-No-password alternative: run step 2 without the password, or in Supabase go to **Authentication → Users → Add user**, enter the email, tick **Auto Confirm User**, and save. Then sign in with **Email me a code**.
+No-password alternative: run step 2 without the password, or in Supabase go to **Authentication → Users → Add user**, enter the email, tick **Auto Confirm User**, and save. Then sign in with **Email me a code**. (Done this way, there's no cardholder profile — see the note below if you want the account to use the app too.)
 
 From here you can manage members, cards, content, coins, therapy, Community reports and affiliate payouts, and add team members under **Team**. Each role only sees its own screens; the owner sees them all.
+
+**Using the app as a normal member.** The same account is also a cardholder: the `make-owner.mjs` script gives it a profile, so signing in opens the app itself (Today, Network, Card, Discover, Me) like any member — the sign-in session is shared between `/admin` and the app. Edit your name and details under **Me**. (If you set the account up by hand in Supabase instead of the script, add a row to the `profiles` table with your account's `id` to get this.)
 
 ## Adding content
 
