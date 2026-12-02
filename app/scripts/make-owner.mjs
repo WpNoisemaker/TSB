@@ -1,20 +1,24 @@
-// Creates (or confirms) the superadmin sign-in account, pre-verified, using the
+// Creates (or updates) the superadmin sign-in account, pre-verified, using the
 // Supabase service role. The owner is whoever's email matches OWNER_EMAIL in Vercel;
-// this script just makes sure that email has a Supabase auth account it can sign in to,
-// already confirmed so there is nothing to click. Safe to run again.
+// this script makes sure that email has a Supabase auth account it can sign in to,
+// already confirmed so there is nothing to click. Pass a password to turn on
+// email + password sign-in at /admin. Safe to run again.
 //
 // Run from the app/ folder with the project's Supabase values in your shell, e.g.:
-//   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... OWNER_EMAIL=you@example.com \
-//     node scripts/make-owner.mjs
-// You can also pass the email as the first argument instead of OWNER_EMAIL.
+//   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
+//     node scripts/make-owner.mjs you@example.com 'your-strong-password'
+// The email and password can also come from OWNER_EMAIL and OWNER_PASSWORD.
+// Leave the password out to set up a code-only (passwordless) account.
 import { createClient } from '@supabase/supabase-js';
 
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const email = (process.argv[2] || process.env.OWNER_EMAIL || '').trim().toLowerCase();
+const password = process.argv[3] || process.env.OWNER_PASSWORD || '';
 
 if (!url || !key) { console.error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first.'); process.exit(1); }
 if (!email || !email.includes('@')) { console.error('Pass the owner email, e.g. node scripts/make-owner.mjs you@example.com'); process.exit(1); }
+if (password && password.length < 10) { console.error('Use a password of at least 10 characters.'); process.exit(1); }
 
 const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -28,17 +32,17 @@ for (let page = 1; page <= 50 && !found; page++) {
 }
 
 if (found) {
-  if (found.email_confirmed_at) {
-    console.log(`Already set up and confirmed: ${email}`);
-  } else {
-    const { error } = await db.auth.admin.updateUserById(found.id, { email_confirm: true });
-    if (error) { console.error('Could not confirm the account:', error.message); process.exit(1); }
-    console.log(`Confirmed existing account: ${email}`);
-  }
+  const patch = { email_confirm: true };
+  if (password) patch.password = password;
+  const { error } = await db.auth.admin.updateUserById(found.id, patch);
+  if (error) { console.error('Could not update the account:', error.message); process.exit(1); }
+  console.log(`Updated ${email}: confirmed${password ? ', password set' : ''}.`);
 } else {
-  const { error } = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { name: 'Owner' } });
+  const payload = { email, email_confirm: true, user_metadata: { name: 'Owner' } };
+  if (password) payload.password = password;
+  const { error } = await db.auth.admin.createUser(payload);
   if (error) { console.error('Could not create the account:', error.message); process.exit(1); }
-  console.log(`Created and confirmed: ${email}`);
+  console.log(`Created ${email}: confirmed${password ? ', password set' : ''}.`);
 }
 
 console.log('Now make sure OWNER_EMAIL in Vercel is exactly this email, then open /admin and sign in.');

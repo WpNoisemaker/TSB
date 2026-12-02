@@ -159,19 +159,28 @@ Cardholders turn notifications on under **Me → Notifications**. On iPhone, the
 
 ## Admin
 
-The admin area is at **tsbcard.vercel.app/admin** (or **app.tsbcard.ng/admin** once the domain is pointed). Whoever signs in with the email that matches `OWNER_EMAIL` gets full access — every screen, including **Team**. There is no separate admin password: like the rest of the app, it signs you in with a 6-digit code emailed to you. You stay signed in on that device afterwards, so you only enter a code once in a while.
+The admin area is at **tsbcard.vercel.app/admin** (or **app.tsbcard.ng/admin** once the domain is pointed). Whoever signs in with the email that matches `OWNER_EMAIL` gets full access — every screen, including **Team**.
+
+The sign-in screen offers two ways in:
+
+- **Email + password** — for the owner. No inbox needed.
+- **Email me a code** — a 6-digit code emailed to you, for team members who have no password. The owner can use this too.
 
 **Setting up your owner login (first time):**
 
 1. In Vercel, make sure `OWNER_EMAIL` is set to the email you want to own the admin area, and redeploy if you just changed it.
-2. Your owner account has to exist in Supabase before it can receive a code. The quickest way, no code needed: in Supabase go to **Authentication → Users → Add user**, enter that same email, tick **Auto Confirm User**, and save. (A developer can do the same in one command instead — see below.)
-3. Open **/admin**, type the email, press **Email me a code**, and enter the code from your inbox. You're in.
+2. Create the owner account, pre-verified and with a password. A developer runs this once from the `app` folder, with the project's Supabase values in the shell:
 
-Ticking **Auto Confirm User** (or the command below) creates the account already verified, so there is no confirmation link to click — only the quick sign-in code at step 3.
+   ```
+   node scripts/make-owner.mjs you@example.com 'a-long-password'
+   ```
+
+   It creates the account already confirmed (no email link to click) and sets the password. Safe to run again to change the password.
+3. Open **/admin**, enter the email and password, and press **Sign in**.
+
+No-password alternative: run step 2 without the password, or in Supabase go to **Authentication → Users → Add user**, enter the email, tick **Auto Confirm User**, and save. Then sign in with **Email me a code**.
 
 From here you can manage members, cards, content, coins, therapy, Community reports and affiliate payouts, and add team members under **Team**. Each role only sees its own screens; the owner sees them all.
-
-**The developer command (optional alternative to step 2):** from the `app` folder, with the project's Supabase values in the shell, run `node scripts/make-owner.mjs you@example.com`. It creates the owner account pre-verified (or confirms it if it already exists) and is safe to run again.
 
 ## Adding content
 
