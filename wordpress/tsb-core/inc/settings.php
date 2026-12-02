@@ -21,24 +21,6 @@ function tsb_setting_fields(): array {
 			'phone_trial_days'      => array( 'Free days for a new business line', 30 ),
 			'phone_recording_days'  => array( 'Days recordings are kept', 90 ),
 		),
-		'Home page'                    => array(
-			'home_eyebrow'     => array( 'Small line above the headline', 'TSB Cards · from {pro_price} · pay once' ),
-			'home_title'       => array( 'Headline (put *stars* around words for the gold bracket)', 'Be *remembered.*' ),
-			'home_lede'        => array( 'Text under the headline', 'A card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once. It’s yours.' ),
-			'home_button'      => array( 'Main button', 'Choose Pro or Premium' ),
-			'home_note'        => array( 'Small line under the buttons', 'Pro arrives in {pro_days} days · Premium in {premium_days} · The app is included' ),
-			'meta_description' => array( 'Description for Google', 'TSB Card: a card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once.' ),
-		),
-		'Closing band and buttons'     => array(
-			'cta_title'        => array( 'Closing band on inner pages: title', 'Be remembered.' ),
-			'cta_text'         => array( 'Closing band: text', 'Pro from {pro_price}. Premium from {premium_price}. Pay once.' ),
-			'cta_button'       => array( 'Closing band: button', 'Choose Pro or Premium' ),
-			'menu_button'      => array( 'Phone menu: button at the bottom', 'Choose Pro or Premium' ),
-		),
-		'Notice bar'                   => array(
-			'notice_text'      => array( 'Text across the top of every page (leave empty to hide the bar)', '' ),
-			'notice_link'      => array( 'Where it goes when tapped (optional), e.g. /business-phone/', '' ),
-		),
 		'Footer'                       => array(
 			'foot_heading'     => array( 'Big line at the top of the footer', 'Be remembered.' ),
 			'foot_company'     => array( 'Company line', 'TSB Card is a product of Tech Utility Tools' ),
@@ -117,7 +99,7 @@ add_action(
 								$out[ $key ] = '' === $v ? (string) ( $old[ $key ] ?? '' ) : $v;
 								continue;
 							}
-							$out[ $key ] = is_int( $f[1] ) ? absint( $v ) : ( str_ends_with( $key, '_url' ) ? esc_url_raw( $v ) : ( tsb_is_long_setting( $key ) ? sanitize_textarea_field( $v ) : sanitize_text_field( $v ) ) );
+							$out[ $key ] = is_int( $f[1] ) ? absint( $v ) : ( str_ends_with( $key, '_url' ) ? esc_url_raw( $v ) : sanitize_text_field( $v ) );
 						}
 					}
 					update_option( 'tsb_settings_updated', time() );
@@ -127,11 +109,6 @@ add_action(
 		);
 	}
 );
-
-/** Longer wording, edited in a bigger box. */
-function tsb_is_long_setting( string $key ): bool {
-	return in_array( $key, array( 'home_lede', 'meta_description', 'cta_text' ), true );
-}
 
 /** Secrets and passwords: never printed back into the page, kept exactly as typed. */
 function tsb_is_hidden_setting( string $key ): bool {
@@ -146,8 +123,7 @@ function tsb_settings_page(): void {
 		delete_transient( 'tsb_notice_' . get_current_user_id() );
 		printf( '<div class="notice notice-%s"><p>%s</p></div>', $notice[0] ? 'success' : 'error', esc_html( $notice[1] ) );
 	}
-	echo '<p>Prices, links and page wording set here show on the website (prices also in the app). To change the menus, go to <a href="' . esc_url( admin_url( 'nav-menus.php' ) ) . '">Appearance → Menus</a>.</p>';
-	echo '<p>In any wording you can write <code>{pro_price}</code>, <code>{premium_price}</code>, <code>{upgrade_price}</code>, <code>{phone_price}</code>, <code>{phone_trial_days}</code>, <code>{pro_days}</code>, <code>{premium_days}</code> or <code>{email_domain}</code>, and it follows the prices below. Empty a box and save to get the original wording back.</p><form method="post" action="options.php">';
+	echo '<p>Prices and links set here show on the website and in the app. To change the menus, go to Appearance → Menus.</p><form method="post" action="options.php">';
 	settings_fields( 'tsb' );
 	foreach ( tsb_setting_fields() as $group => $fields ) {
 		echo '<h2>' . esc_html( $group ) . '</h2>';
@@ -157,10 +133,6 @@ function tsb_settings_page(): void {
 		echo '<table class="form-table">';
 		foreach ( $fields as $key => $f ) {
 			$hidden = tsb_is_hidden_setting( $key );
-			if ( tsb_is_long_setting( $key ) ) {
-				printf( '<tr><th><label for="tsb_%1$s">%2$s</label></th><td><textarea id="tsb_%1$s" name="tsb_settings[%1$s]" class="large-text" rows="3">%3$s</textarea></td></tr>', esc_attr( $key ), esc_html( $f[0] ), esc_textarea( (string) $o[ $key ] ) );
-				continue;
-			}
 			printf(
 				'<tr><th><label for="tsb_%1$s">%2$s</label></th><td><input id="tsb_%1$s" name="tsb_settings[%1$s]" value="%3$s" class="regular-text" type="%4$s" autocomplete="off"%5$s></td></tr>',
 				esc_attr( $key ),

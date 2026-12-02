@@ -9,16 +9,6 @@
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
 <a class="skip" href="#main">Skip to content</a>
-<?php
-$tsb_notice = tsb_text( 'notice_text' );
-if ( '' !== trim( $tsb_notice ) ) :
-	$tsb_notice_link = tsb_opt( 'notice_link' );
-	if ( str_starts_with( $tsb_notice_link, '/' ) && ! str_starts_with( $tsb_notice_link, '//' ) ) {
-		$tsb_notice_link = home_url( $tsb_notice_link );
-	}
-	?>
-<div class="notice-bar"><?php echo $tsb_notice_link ? '<a href="' . esc_url( $tsb_notice_link ) . '">' . esc_html( $tsb_notice ) . ' <span aria-hidden="true">→</span></a>' : '<p>' . esc_html( $tsb_notice ) . '</p>'; // phpcs:ignore ?></div>
-<?php endif; ?>
 <?php if ( ! is_page( 'order' ) ) : ?>
 <header class="nav">
 	<div class="nav__in">
@@ -60,7 +50,7 @@ if ( '' !== trim( $tsb_notice ) ) :
 			?>
 		</div>
 		<div class="mnav__foot">
-			<a class="btn btn--dark btn--block" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>"><?php echo esc_html( tsb_text( 'menu_button', 'Choose Pro or Premium' ) ); ?></a>
+			<a class="btn btn--dark btn--block" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>">Choose Pro or Premium</a>
 			<div>
 				<a href="<?php echo esc_url( tsb_url( 'account' ) ); ?>"><?php echo tsb_icon( 'user', 17 ); // phpcs:ignore ?><?php echo is_user_logged_in() ? 'Your account' : 'Sign in'; ?></a>
 				<a href="<?php echo esc_url( tsb_link( 'whatsapp' ) ); ?>" target="_blank" rel="noopener"><?php echo tsb_icon( 'whatsapp', 17 ); // phpcs:ignore ?>WhatsApp us</a>

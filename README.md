@@ -24,6 +24,8 @@ Activating **TSB Core** creates the pages (Home, Cards, Email, The app, Order, S
 
 ## How it fits together
 
+- **Editing the website on the page**: signed in as an administrator, open any page and press **Edit this page** (top bar, or the pencil button at the bottom left on phones). Click any text to change it, click any image to swap it from the Media Library, then **Save**. Header and footer changes show on every page; the rest on the page you edited. **Appearance → Page edits** lists every change with an Undo. Menus stay in Appearance → Menus; prices, links and footer details in Settings → TSB Card. If the host caches pages, clear the cache after saving (or hook `tsb_edits_saved`).
+
 - **Prices are set once** in Settings → TSB Card. The theme reads them, the Woo products follow them, and the app reads the same values from `GET /wp-json/tsb/v1/catalog`.
 - **Ordering**: `/order` is four steps for Premium, three for Pro. It posts to `POST /wp-json/tsb/v1/order`, which creates a pending WooCommerce order (printed details, email handle, brand brief and uploads saved on the order) and sends the customer to Woo's pay page. State survives a refresh.
 - **Admin**: each order shows the card details, brand files and a "Send proof on WhatsApp" button. Extra statuses: Proof sent → Changes requested → Approved → Printing → Shipped → Delivered.

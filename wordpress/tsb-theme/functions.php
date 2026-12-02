@@ -79,7 +79,7 @@ add_action(
 		echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' . "\n";
 		echo '<meta name="theme-color" content="#0D0E11">' . "\n";
 		if ( is_front_page() ) {
-			echo '<meta name="description" content="' . esc_attr( tsb_text( 'meta_description', 'TSB Card: a card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once.' ) ) . '">' . "\n";
+			echo '<meta name="description" content="TSB Card: a card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once.">' . "\n";
 		}
 	},
 	1
@@ -89,16 +89,6 @@ add_action(
 
 function tsb_cat(): array {
 	return function_exists( 'tsb_catalog' ) ? tsb_catalog() : array();
-}
-
-/** Page wording from Settings → TSB Card (price tokens filled in), or the fallback without TSB Core. */
-function tsb_text( string $key, string $fallback = '' ): string {
-	return function_exists( 'tsb_wording' ) ? tsb_wording( $key ) : $fallback;
-}
-
-/** The same for a heading: escaped, *stars* drawn as the gold bracket. */
-function tsb_text_title( string $key, string $fallback = '' ): string {
-	return function_exists( 'tsb_wording_title' ) ? tsb_wording_title( $key ) : esc_html( $fallback );
 }
 
 function tsb_opt( string $key ): string {

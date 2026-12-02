@@ -18,6 +18,7 @@ require __DIR__ . '/inc/order.php';
 require __DIR__ . '/inc/setup.php';
 require __DIR__ . '/inc/account.php';
 require __DIR__ . '/inc/app.php';
+require __DIR__ . '/inc/editor.php';
 
 /**
  * The catalog: every price, pack size and delivery window the site and the app show.
@@ -90,37 +91,6 @@ add_action(
 		);
 	}
 );
-
-/**
- * Wording from Settings → TSB Card with the price tokens filled in, so the text follows the prices:
- * {pro_price}, {premium_price}, {upgrade_price}, {phone_price}, {phone_trial_days}, {pro_days}, {premium_days}, {email_domain}.
- */
-function tsb_wording( string $key ): string {
-	$s = (string) ( tsb_settings()[ $key ] ?? '' );
-	if ( ! str_contains( $s, '{' ) ) {
-		return $s;
-	}
-	$c = tsb_catalog();
-	$d = fn( string $t ) => implode( '–', $c['tiers'][ $t ]['delivery_days'] );
-	return strtr(
-		$s,
-		array(
-			'{pro_price}'        => tsb_naira( (int) $c['tiers']['pro']['price'] ),
-			'{premium_price}'    => tsb_naira( (int) $c['tiers']['premium']['price'] ),
-			'{upgrade_price}'    => tsb_naira( (int) $c['upgrade']['price'] ),
-			'{phone_price}'      => tsb_naira( (int) $c['phone']['price'] ),
-			'{phone_trial_days}' => (string) (int) $c['phone']['trial_days'],
-			'{pro_days}'         => $d( 'pro' ),
-			'{premium_days}'     => $d( 'premium' ),
-			'{email_domain}'     => (string) $c['email']['pro_domain'],
-		)
-	);
-}
-
-/** The same, escaped for a heading, with *stars* drawn as the gold bracket. */
-function tsb_wording_title( string $key ): string {
-	return (string) preg_replace( '/\*(.+?)\*/u', '<span class="bracket">$1</span>', esc_html( tsb_wording( $key ) ) );
-}
 
 /** "₦85,000" */
 function tsb_naira( int $amount ): string {
