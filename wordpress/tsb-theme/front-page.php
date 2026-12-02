@@ -7,16 +7,16 @@ $d = tsb_email_domain();
 	<div class="hero__in">
 		<div class="hero__copy">
 			<div>
-				<p class="eyebrow">TSB Cards · from <?php echo esc_html( tsb_price( 'pro' ) ); ?> · pay once</p>
-				<h1 class="display">Be <span class="bracket">remembered.</span></h1>
-				<p class="lede">A card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once. It’s yours.</p>
+				<p class="eyebrow"><?php echo esc_html( tsb_text( 'home_eyebrow', 'TSB Cards · from ' . tsb_price( 'pro' ) . ' · pay once' ) ); ?></p>
+				<h1 class="display"><?php echo tsb_text_title( 'home_title', 'Be remembered.' ); // phpcs:ignore ?></h1>
+				<p class="lede"><?php echo esc_html( tsb_text( 'home_lede', 'A card you hand over, a page that opens when they scan it, and an app that turns every introduction into a relationship. Pay once. It’s yours.' ) ); ?></p>
 			</div>
 			<div>
 				<div class="hero__cta">
-					<a class="btn btn--dark" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>">Choose Pro or Premium</a>
+					<a class="btn btn--dark" href="<?php echo esc_url( tsb_url( 'cards' ) ); ?>"><?php echo esc_html( tsb_text( 'home_button', 'Choose Pro or Premium' ) ); ?></a>
 					<a class="btn btn--line" href="#see">See what they’ll see</a>
 				</div>
-				<p class="small">Pro arrives in <?php echo esc_html( tsb_days( 'pro' ) ); ?> days · Premium in <?php echo esc_html( tsb_days( 'premium' ) ); ?> · The app is included</p>
+				<p class="small"><?php echo esc_html( tsb_text( 'home_note', 'Pro arrives in ' . tsb_days( 'pro' ) . ' days · Premium in ' . tsb_days( 'premium' ) . ' · The app is included' ) ); ?></p>
 			</div>
 		</div>
 		<div class="hero__stage">

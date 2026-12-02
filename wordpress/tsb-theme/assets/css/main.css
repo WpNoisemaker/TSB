@@ -797,3 +797,9 @@ ol, ul { padding: 0; list-style: none; }
 .chips a { padding: 8px 14px; border: 1px solid var(--line); font-size: 14px; font-weight: 500; }
 .chips a[aria-current] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .page-hero + section { margin-top: 32px; }
+
+/* Notice bar: Settings → TSB Card → Notice bar */
+.notice-bar { background: var(--obsidian); color: #fff; font-size: 14px; text-align: center; }
+.notice-bar a, .notice-bar p { display: block; max-width: var(--max); margin: 0 auto; padding: 9px var(--gut); }
+.notice-bar a:hover { color: var(--gold); }
+.notice-bar span { color: var(--gold); }
