@@ -179,12 +179,15 @@ a.ctile:hover { transform: translateY(-4px); box-shadow: 0 24px 40px -28px rgba(
 .dp-sa__txt { display: flex; flex-direction: column; gap: 16px; }
 .dp-sa__txt h2 { font: 600 clamp(30px, 3.8vw, 46px)/1.02 var(--head); letter-spacing: -.04em; text-wrap: balance; }
 .dp-sa__txt > p:not(.eyebrow) { font-size: 15.5px; line-height: 1.6; color: rgba(255,255,255,.74); }
-.dp-sa__price { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
-.dp-sa__price div { padding: 16px; box-shadow: inset 0 0 0 1px var(--line-dark); display: flex; flex-direction: column; gap: 6px; }
-.dp-sa__price div:last-child { background: linear-gradient(135deg, rgba(216,183,106,.16), rgba(216,183,106,.04)); box-shadow: inset 0 0 0 1px rgba(216,183,106,.45); }
-.dp-sa__price b { font: 700 clamp(22px, 2.4vw, 28px)/1 var(--head); letter-spacing: -.03em; color: var(--gold); }
-.dp-sa__price span { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.66); }
-.dp-sa__fine { font-size: 13px !important; color: rgba(255,255,255,.55) !important; }
+.dp-price { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
+.dp-price div { padding: 24px; background: #F5F5F3; display: flex; flex-direction: column; gap: 8px; }
+.dp-price div:last-child { background: #0E0E0E; color: #fff; }
+.dp-price b { font: 600 clamp(30px, 4vw, 48px)/1 var(--head); letter-spacing: -.035em; }
+.dp-price div:last-child b { color: var(--gold); }
+.dp-price span { font-size: 14px; line-height: 1.45; opacity: .7; }
+.dp-price__fine { max-width: 760px; margin: 12px 0 0; font-size: 13px; opacity: .6; }
+@media (min-width: 900px) { .dp-price, .dp-price__fine { margin-left: 280px; } }
+@media (max-width: 700px) { .dp-price div { padding: 18px; } }
 .dp-sa__list li { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line-dark); font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.66); }
 .dp-sa__list li .icon { color: var(--gold); margin-top: 2px; }
 .dp-sa__list b { display: block; font-size: 15.5px; font-weight: 600; color: #fff; margin-bottom: 2px; }

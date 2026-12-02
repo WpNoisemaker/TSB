@@ -16,7 +16,7 @@
 		<nav class="nav__links" aria-label="Main">
 			<?php
 			foreach ( tsb_menu_main() as $m ) {
-				printf( '<a href="%s"%s>%s</a>', esc_url( $m['url'] ), $m['on'] ? ' aria-current="page"' : '', esc_html( $m['label'] ) );
+				echo tsb_menu_a( $m ); // phpcs:ignore
 			}
 			?>
 		</nav>
@@ -29,23 +29,23 @@
 	</div>
 	<div class="mnav" id="mnav">
 		<nav class="mnav__main" aria-label="Menu">
-			<?php foreach ( tsb_menu_main() as $m ) : ?>
+			<?php foreach ( tsb_menu_main() as $i => $m ) : ?>
 				<?php if ( ! empty( $m['sub'] ) ) : ?>
-					<button class="mnav__item" type="button" aria-expanded="false" aria-controls="mnav-cards"><?php echo esc_html( $m['label'] ); ?><i class="mnav__dot<?php echo $m['on'] ? ' is-on' : ''; ?>"></i><?php echo tsb_icon( 'chevron-down', 18 ); // phpcs:ignore ?></button>
-					<div class="mnav__sub" id="mnav-cards" hidden>
+					<button class="mnav__item" type="button" aria-expanded="false" aria-controls="mnav-sub-<?php echo (int) $i; ?>"><?php echo esc_html( $m['label'] ); ?><i class="mnav__dot<?php echo $m['on'] ? ' is-on' : ''; ?>"></i><?php echo tsb_icon( 'chevron-down', 18 ); // phpcs:ignore ?></button>
+					<div class="mnav__sub" id="mnav-sub-<?php echo (int) $i; ?>" hidden>
 						<?php foreach ( $m['sub'] as $su ) : ?>
-							<a href="<?php echo esc_url( $su[1] ); ?>"><?php echo esc_html( $su[0] ); ?><small><?php echo esc_html( $su[2] ); ?></small></a>
+							<a href="<?php echo esc_url( $su['url'] ); ?>"<?php echo $su['blank'] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $su['label'] ); ?><small><?php echo esc_html( $su['small'] ); ?></small></a>
 						<?php endforeach; ?>
 					</div>
 				<?php else : ?>
-					<a class="mnav__item" href="<?php echo esc_url( $m['url'] ); ?>"<?php echo $m['on'] ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $m['label'] ); ?><i class="mnav__dot<?php echo $m['on'] ? ' is-on' : ''; ?>"></i></a>
+					<a class="mnav__item" href="<?php echo esc_url( $m['url'] ); ?>"<?php echo $m['on'] ? ' aria-current="page"' : ''; ?><?php echo $m['blank'] ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html( $m['label'] ); ?><i class="mnav__dot<?php echo $m['on'] ? ' is-on' : ''; ?>"></i></a>
 				<?php endif; ?>
 			<?php endforeach; ?>
 		</nav>
 		<div class="mnav__more">
 			<?php
 			foreach ( tsb_menu_more() as $m ) {
-				printf( '<a href="%s"%s>%s</a>', esc_url( $m['url'] ), $m['on'] ? ' aria-current="page"' : '', esc_html( $m['label'] ) );
+				echo tsb_menu_a( $m ); // phpcs:ignore
 			}
 			?>
 		</div>

@@ -14,7 +14,7 @@ get_template_part( 'parts/hero', null, array( 'e' => 'How it works', 't' => 'Han
 	<?php get_template_part( 'parts/scenes', null, array( 'only' => array( 'hand', 'scan', 'page', 'owner' ) ) ); ?>
 </section>
 <section class="wrap dp-sec">
-	<header class="dp-head"><p class="eyebrow">Premium · Business phone</p><div><h2>And when they call instead.</h2><p>TSB Premium includes a business number with a greeting, a queue, forwarding, voicemail and transcripts. <a class="link" href="<?php echo esc_url( tsb_url( 'business-phone' ) ); ?>">See the Business Phone System</a></p></div></header>
+	<header class="dp-head"><p class="eyebrow">Premium · Business phone</p><div><h2>And when they call instead.</h2><p>TSB Premium members can add a business number with a greeting, a queue, forwarding, voicemail and transcripts. Free for <?php echo (int) tsb_num( 'phone_trial_days', 30 ); ?> days, then ₦<?php echo esc_html( number_format( tsb_num( 'phone_monthly_naira', 25000 ) ) ); ?> a month. <a class="link" href="<?php echo esc_url( tsb_url( 'business-phone' ) ); ?>">See the Business Phone System</a></p></div></header>
 	<?php get_template_part( 'parts/scenes', null, array( 'only' => array( 'call', 'after' ), 'start' => 5 ) ); ?>
 </section>
 <section class="wrap dp-see">
