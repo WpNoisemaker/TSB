@@ -95,7 +95,7 @@ Whenever you change a variable later, go to **Deployments**, open the menu (⋯)
 2. Click **Verify** in Resend. Once it says Verified, go to **API Keys → Create**, choose **Full access**, and copy the key.
 3. Put the key in Vercel as `RESEND_API_KEY` and redeploy. Also use it as the SMTP password in Supabase (step 2, item 6).
 
-**Receiving mail for Pro addresses like bello@tsbcard.ng.** Choose **one** of these:
+**Receiving mail for Pro addresses like name@tsbcard.ng.** Choose **one** of these:
 
 - **A. You don't use tsbcard.ng mailboxes anywhere else (simplest).**
   1. In Resend, open **Receiving** and add `tsbcard.ng`.

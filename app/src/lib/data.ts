@@ -167,7 +167,7 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
   if (path === 'me' && b.a === 'event-message') return { sent: demoStore.rsvps.filter((r) => r.event_id === b.event && r.answer !== 'no' && r.email).length };
   if (path === 'me' && b.a === 'exchange') return { name: 'Tobi Salami', role: 'Board advisor', tier: 'pro' };
   if (path.startsWith('mail')) {
-    if (b.a === 'send' || path.includes('send')) demoStore.messages.unshift({ id: uid(), owner: DEMO_ID, direction: 'out', from_name: 'Bello Habeeb Adeshina', from_email: 'bello@tsbcard.ng', to_email: b.to, subject: b.subject, body: b.body, source: 'mail', contact_id: b.contact_id || null, read_at: new Date().toISOString(), created_at: new Date().toISOString() });
+    if (b.a === 'send' || path.includes('send')) demoStore.messages.unshift({ id: uid(), owner: DEMO_ID, direction: 'out', from_name: 'Bello Habeeb Adeshina', from_email: 'name@tsbcard.ng', to_email: b.to, subject: b.subject, body: b.body, source: 'mail', contact_id: b.contact_id || null, read_at: new Date().toISOString(), created_at: new Date().toISOString() });
     return { ok: true, address: b.address };
   }
   return { ok: true };

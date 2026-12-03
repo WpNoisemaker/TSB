@@ -20,7 +20,7 @@ export const demoCatalog: Catalog = {
 
 const profile: Profile = {
   id: DEMO_ID, name: 'Bello Habeeb Adeshina', title: 'Digital Solutions Partner', org: 'The Shina Bello', city: 'Abuja',
-  phone: '+2349039498519', tier, email_handle: 'bello', forward_to: 'bello.habeeb@gmail.com', mailbox: null,
+  phone: '+2349039498519', tier, email_handle: 'name', forward_to: 'bello.habeeb@gmail.com', mailbox: null,
   meet_link: 'https://meet.google.com/tsb-bello-card', zoom_link: '',
   hours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', lengths: [15, 30], platforms: ['meet', 'zoom'] },
   brand: tier === 'premium' ? { bg: '#1F45E6', fg: '#FFFFFF', accent: '#DFFF1C' } : null,
@@ -48,9 +48,9 @@ const contacts: Contact[] = [
 ];
 
 const messages: Message[] = [
-  { id: 'm1', contact_id: 'c2', direction: 'in', from_name: 'Amara Mensah', from_email: 'amara@mensahfoods.com', to_email: 'bello@tsbcard.ng', subject: 'Help planning our Abuja launch', body: 'Hello Bello,\n\nWe met briefly at the Wuse market fair and you gave me your card. We’re opening our Abuja office in January and would love your help with the launch gifts and the website.\n\nIs there a morning in the next two weeks that suits you?\n\nWarm regards,\nAmara', source: 'page', read_at: null, created_at: ago(2) },
+  { id: 'm1', contact_id: 'c2', direction: 'in', from_name: 'Amara Mensah', from_email: 'amara@mensahfoods.com', to_email: 'name@tsbcard.ng', subject: 'Help planning our Abuja launch', body: 'Hello Bello,\n\nWe met briefly at the Wuse market fair and you gave me your card. We’re opening our Abuja office in January and would love your help with the launch gifts and the website.\n\nIs there a morning in the next two weeks that suits you?\n\nWarm regards,\nAmara', source: 'page', read_at: null, created_at: ago(2) },
   { id: 'm2', contact_id: 'c1', direction: 'in', from_name: 'Kunle Ogunleye', from_email: 'kunle@savanna.vc', to_email: '', subject: 'Booked: Thu, 10:00', body: '30 minutes on Google Meet.\n\nLooking forward to hearing about the gift boxes.', source: 'booking', read_at: ago(20), created_at: ago(22) },
-  { id: 'm3', contact_id: 'c5', direction: 'in', from_name: 'Chidi Nnamdi', from_email: 'chidi.n@gmail.com', to_email: 'bello@tsbcard.ng', subject: 'Thank you for the time at the open day', body: 'Could you send the price list for the branded tablets?', source: 'mail', read_at: ago(40), created_at: ago(48) },
+  { id: 'm3', contact_id: 'c5', direction: 'in', from_name: 'Chidi Nnamdi', from_email: 'chidi.n@gmail.com', to_email: 'name@tsbcard.ng', subject: 'Thank you for the time at the open day', body: 'Could you send the price list for the branded tablets?', source: 'mail', read_at: ago(40), created_at: ago(48) },
 ];
 
 const bookings: Booking[] = [
