@@ -17,6 +17,18 @@
 
   var naira = function (n) { return '₦' + Number(n).toLocaleString('en-NG'); };
   var tier = function () { return (form.querySelector('[name=tier]:checked') || {}).value || 'pro'; };
+  // Premium comes in metal or plastic; Pro is always plastic.
+  var material = function () { return tier() === 'premium' && val('material') === 'plastic' ? 'plastic' : (tier() === 'premium' ? 'metal' : 'plastic'); };
+  var FINISH = { metal: { black: 'Black steel', silver: 'Brushed silver', colour: 'Colour-matched' }, plastic: { black: 'Matte black', colour: 'Colour-matched' } };
+  var cases = function () { return [].slice.call(form.querySelectorAll('[name="cases[]"]:checked')).map(function (c) { return c.value; }); };
+  // Pro: one price, one black case. Premium: metal or plastic price, one case included, each extra colour adds extra_price.
+  function price() {
+    var t = tier(), tc = C.tiers[t];
+    if (t === 'pro') return { base: tc.price, extra: 0, total: tc.price, cases: ['black'] };
+    var base = material() === 'plastic' && tc.price_plastic ? tc.price_plastic : tc.price;
+    var cs = cases(), each = (C.cases && C.cases.extra_price) || 0, n = Math.max(0, cs.length - 1);
+    return { base: base, extra: n, each: each, total: base + n * each, cases: cs };
+  }
   var order = function () { return tier() === 'premium' ? [1, 2, 3, 4] : [1, 2, 4]; };
   var $ = function (s) { return form.querySelector(s); };
   var val = function (n) { var el = form.querySelector('[name="' + n + '"]:checked') || form.querySelector('[name="' + n + '"]'); return el ? (el.value || '').trim() : ''; };
@@ -33,6 +45,7 @@
       else if (v && v.name) data._files[k] = v.name;
     });
     form.querySelectorAll('input[type=checkbox]').forEach(function (c) { data[c.name] = c.checked ? 'on' : ''; });
+    data['cases[]'] = cases().join(',');
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
   }
   var saved = {};
@@ -43,7 +56,7 @@
       if (k.charAt(0) === '_' || (k === 'tier' && urlTier)) return;
       form.querySelectorAll('[name="' + k + '"]').forEach(function (el) {
         if (el.type === 'radio') el.checked = el.value === saved[k];
-        else if (el.type === 'checkbox') el.checked = saved[k] === 'on';
+        else if (el.type === 'checkbox') el.checked = el.name === 'cases[]' ? String(saved[k]).split(',').indexOf(el.value) > -1 : saved[k] === 'on';
         else if (el.type !== 'file') el.value = saved[k];
       });
     });
@@ -58,23 +71,36 @@
   function update() {
     var t = tier(), tc = C.tiers[t];
     form.dataset.tier = t;
+    var m = material();
+    form.dataset.material = m;
+    // a finish that doesn't exist for this material (brushed silver on plastic) falls back to black
+    if (t === 'premium' && !FINISH[m][val('finish')]) { var bk = $('[name=finish][value=black]'); if (bk) bk.checked = true; }
     form.dataset.finish = val('finish') || 'black';
+    if (t === 'premium' && !cases().length) { var bc = $('[name="cases[]"][value=black]'); if (bc) bc.checked = true; } // at least one case
     form.querySelectorAll('.card').forEach(function (c) {
-      if (c.closest('.pick__opt')) return;
-      c.classList.remove('card--pro', 'card--premium', 'card--black', 'card--silver', 'card--colour', 'card--vertical', 'card--horizontal');
-      c.classList.add('card--' + t);
-      if (t === 'premium') c.classList.add('card--' + form.dataset.finish, 'card--' + (val('layout') || 'horizontal'));
+      var pick = c.closest('.pick__opt');
+      if (pick && !pick.querySelector('[value=premium]')) return; // the Pro option always shows the Pro card
+      var ct = pick ? 'premium' : t; // the Premium option shows the Premium choices as they're made
+      c.classList.remove('card--pro', 'card--premium', 'card--black', 'card--silver', 'card--colour', 'card--vertical', 'card--horizontal', 'card--metal', 'card--plastic');
+      c.classList.add('card--' + ct);
+      if (ct === 'premium') c.classList.add('card--' + (val('finish') || 'black'), 'card--' + (val('layout') || 'horizontal'), 'card--' + (val('material') === 'plastic' ? 'plastic' : 'metal'));
       else c.classList.add('card--black', 'card--horizontal');
     });
+    var cap = $('[data-opt-caption]');
+    if (cap) cap.textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + (m === 'plastic' ? 'Plastic' : 'Metal') + ' · ' + (t === 'pro' ? 'Black' : FINISH[m][form.dataset.finish]) + ' · ' + (t === 'premium' && val('layout') === 'vertical' ? 'Vertical' : 'Horizontal');
     var bind = { name: 'print_name', role: 'print_title', org: 'print_org', city: 'print_city' };
     var ph = { name: 'Your name', role: 'Your title', org: 'Organisation', city: 'City' };
     Object.keys(bind).forEach(function (k) {
-      form.querySelectorAll('.preview [data-bind=' + k + '], .summary [data-bind=' + k + ']').forEach(function (el) { el.textContent = val(bind[k]) || ph[k]; });
+      form.querySelectorAll('[data-bind=' + k + ']').forEach(function (el) { el.textContent = val(bind[k]) || ph[k]; });
     });
-    $('[data-sum-name]').textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + tc.pack_size + (t === 'pro' ? ' plastic' : ' metal') + ' cards';
-    $('[data-sum-price]').textContent = naira(tc.price);
-    $('[data-sum-total]').textContent = naira(tc.price);
-    $('[data-sum-case]').textContent = t === 'pro' ? 'Classic case' : 'Magnetic case and ring';
+    $('[data-sum-name]').textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + tc.pack_size + ' ' + material() + ' cards';
+    var pr = price(), cap1 = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+    $('[data-sum-price]').textContent = naira(pr.base);
+    $('[data-sum-total]').textContent = naira(pr.total);
+    $('[data-sum-case]').textContent = 'Case · ' + cap1(pr.cases[0] || 'black');
+    var ex = $('[data-sum-extra]');
+    ex.hidden = !pr.extra;
+    if (pr.extra) { $('[data-sum-extra-name]').textContent = 'Extra case' + (pr.extra > 1 ? 's' : '') + ' · ' + pr.cases.slice(1).map(cap1).join(', '); $('[data-sum-extra-price]').textContent = naira(pr.extra * pr.each); }
     var a = addDays(tc.delivery_days[0]), b = addDays(tc.delivery_days[1]);
     var range = tc.delivery_days[0] + '–' + tc.delivery_days[1] + ' days';
     $('[data-sum-eta]').textContent = 'Arrives in ' + range + (t === 'premium' ? ', after your proof' : ' · ' + fmt(a) + ' – ' + fmt(b));
@@ -90,7 +116,7 @@
       li.classList.toggle('is-done', n !== step && i > -1 && i <= o.indexOf(r) && (n < step || n <= r));
       btn.disabled = i < 0 || i > o.indexOf(r) || n === step;
     });
-    next.textContent = step === 4 ? 'Pay ' + naira(tc.price) : 'Continue';
+    next.textContent = step === 4 ? 'Pay ' + naira(pr.total) : 'Continue';
     back.hidden = o.indexOf(step) === 0;
     ret.hidden = !(o.indexOf(step) < o.indexOf(r) && r !== step);
     ret.textContent = 'Save and return to ' + NAMES[r];
@@ -101,7 +127,7 @@
   function review() {
     var t = tier(), files = (function () { var f = {}; ['logo', 'guidelines', 'font'].forEach(function (k) { var el = $('[name=' + k + ']'); f[k] = el && el.files && el.files[0] ? el.files[0].name : ''; }); return f; })();
     var rows = [
-      [1, 'Cards', 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + (t === 'premium' ? ' · ' + ({ black: 'Black steel', silver: 'Brushed silver', colour: 'Colour-matched' }[val('finish')] || '') + ' · ' + (val('layout') === 'vertical' ? 'Vertical' : 'Horizontal') : ' · Black')],
+      [1, 'Cards', 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + (t === 'premium' ? ' · ' + (material() === 'plastic' ? 'Plastic' : 'Metal') + ' · ' + (FINISH[material()][val('finish')] || '') + ' · ' + (val('layout') === 'vertical' ? 'Vertical' : 'Horizontal') + ' · ' + (cases().length > 1 ? cases().length + ' cases: ' : 'Case: ') + cases().join(', ') : ' · Plastic · Black · Case: black')],
       [2, 'On the card', [val('print_name'), val('print_title'), val('print_org'), val('print_city')].filter(Boolean).join(' · ') + (val('email_handle') ? ' · ' + val('email_handle') + '@' + C.email.pro_domain : '')]
     ];
     if (t === 'premium') {
@@ -116,6 +142,7 @@
   /* ---------- navigation ---------- */
   function show(n, fromHistory) {
     step = n;
+    form.dataset.step = n;
     far = Math.max(far, n);
     steps.forEach(function (f) { f.hidden = +f.dataset.step !== n; });
     err.hidden = true;

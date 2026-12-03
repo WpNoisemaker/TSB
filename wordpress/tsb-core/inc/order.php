@@ -126,21 +126,36 @@ function tsb_rest_create_order( WP_REST_Request $req ) {
 
 	$product_id = (int) ( get_option( 'tsb_products', array() )[ $tier ] ?? 0 );
 	$product    = $product_id ? wc_get_product( $product_id ) : null;
-	$label      = sprintf( 'TSB %s · %d cards', ucfirst( $tier ), $cat['pack_size'] );
+	// Premium: metal or plastic. Pro is always plastic. Brushed silver is metal-only.
+	$material = 'premium' === $tier && 'plastic' === ( $p['material'] ?? '' ) ? 'plastic' : ( 'premium' === $tier ? 'metal' : 'plastic' );
+	$finishes = 'metal' === $material ? array( 'black', 'silver', 'colour' ) : array( 'black', 'colour' );
+	$finish   = 'premium' === $tier && in_array( $p['finish'] ?? '', $finishes, true ) ? $p['finish'] : 'black';
+	$layout   = 'premium' === $tier && 'vertical' === ( $p['layout'] ?? '' ) ? 'vertical' : 'horizontal';
+	$label    = sprintf( 'TSB %s · %d %s cards', ucfirst( $tier ), $cat['pack_size'], $material );
+	$price    = tsb_order_price( $tier, $material, array_map( 'sanitize_key', (array) $req->get_param( 'cases' ) ) );
 	if ( $product ) {
-		$order->add_product( $product, 1, array( 'name' => $label, 'subtotal' => $cat['price'], 'total' => $cat['price'] ) );
+		$order->add_product( $product, 1, array( 'name' => $label, 'subtotal' => $price['base'], 'total' => $price['base'] ) );
 	} else {
 		$item = new WC_Order_Item_Fee();
 		$item->set_name( $label );
-		$item->set_total( $cat['price'] );
+		$item->set_total( $price['base'] );
+		$order->add_item( $item );
+	}
+	// One case is included; every further colour is its own line.
+	foreach ( array_slice( $price['cases'], 1 ) as $colour ) {
+		$item = new WC_Order_Item_Fee();
+		$item->set_name( sprintf( 'Extra case · %s', ucfirst( $colour ) ) );
+		$item->set_total( $price['extra_price'] );
 		$order->add_item( $item );
 	}
 
 	$meta = array(
 		'tier'           => $tier,
-		'finish'         => 'premium' === $tier ? ( $p['finish'] ?? 'black' ) : 'black',
-		'layout'         => 'premium' === $tier ? ( $p['layout'] ?? 'horizontal' ) : 'horizontal',
+		'material'       => $material,
+		'finish'         => $finish,
+		'layout'         => $layout,
 		'case'           => $cat['default_case'],
+		'case_colours'   => implode( ', ', $price['cases'] ),
 		'print_name'     => $p['print_name'],
 		'print_title'    => $p['print_title'] ?? '',
 		'print_org'      => $p['print_org'] ?? '',
@@ -233,7 +248,7 @@ add_action(
 			return;
 		}
 		echo '<h3>TSB Card</h3><p>';
-		foreach ( array( 'tier', 'finish', 'layout', 'case', 'print_name', 'print_title', 'print_org', 'print_city', 'email_handle', 'approver', 'brand_colours', 'brand_fonts', 'brand_notes', 'referral' ) as $k ) {
+		foreach ( array( 'tier', 'material', 'finish', 'layout', 'case', 'case_colours', 'print_name', 'print_title', 'print_org', 'print_city', 'email_handle', 'approver', 'brand_colours', 'brand_fonts', 'brand_notes', 'referral' ) as $k ) {
 			if ( $m( $k ) ) {
 				printf( '<strong>%s:</strong> %s<br>', esc_html( ucfirst( str_replace( '_', ' ', $k ) ) ), esc_html( $m( $k ) ) );
 			}

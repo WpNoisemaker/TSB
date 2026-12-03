@@ -25,7 +25,7 @@ $d = tsb_email_domain();
 				<?php echo tsb_flipcard( 'premium', array( 'layout' => 'vertical', 'finish' => 'black' ), 'hero__c2' ); // phpcs:ignore ?>
 				<?php echo tsb_flipcard( 'pro', array(), 'hero__c3' ); // phpcs:ignore ?>
 			</div>
-			<p class="hero__cap">TSB Premium · metal · horizontal or vertical &nbsp;·&nbsp; TSB Pro · plastic</p>
+			<p class="hero__cap">TSB Premium · metal or plastic · horizontal or vertical &nbsp;·&nbsp; TSB Pro · plastic</p>
 		</div>
 	</div>
 </section>
@@ -61,7 +61,7 @@ $d = tsb_email_domain();
 		<figure><?php get_template_part( 'parts/pack', null, array( 'tier' => 'pro' ) ); ?>
 			<figcaption><b>TSB Pro pack</b><?php echo esc_html( tsb_pack( 'pro' ) ); ?> scented cards, the classic case, your welcome code and a bottle of tsb oil.</figcaption></figure>
 		<figure><?php get_template_part( 'parts/pack', null, array( 'tier' => 'premium' ) ); ?>
-			<figcaption><b>TSB Premium box</b><?php echo esc_html( tsb_pack( 'premium' ) ); ?> scented metal cards, the magnetic case and ring, your welcome code and tsb oil in black glass.</figcaption></figure>
+			<figcaption><b>TSB Premium box</b><?php echo esc_html( tsb_pack( 'premium' ) ); ?> scented metal cards, the premium case, your welcome code and tsb oil in black glass.</figcaption></figure>
 	</div>
 	<div class="oilsec">
 		<div class="oilsec__art"><figure><?php echo tsb_oil( 'pro', 'oil--lg' ); // phpcs:ignore ?><figcaption>Pro</figcaption></figure><figure><?php echo tsb_oil( 'premium', 'oil--lg' ); // phpcs:ignore ?><figcaption>Premium</figcaption></figure></div>
@@ -75,11 +75,11 @@ $d = tsb_email_domain();
 	<div class="cases">
 		<div class="cases__copy">
 			<p class="eyebrow eyebrow--gold">The case is included</p>
-			<h3 class="h2 h2--light">Classic for Pro. Magnetic for Premium.</h3>
-			<p>Both are brushed metal with a flip-top lid and the TSB mark engraved. They hold the full pack, keep every card flat and keep the scent in. The magnetic case also snaps onto the back of your phone.</p>
+			<h3 class="h2 h2--light">A metal case with every pack.</h3>
+			<p>Both are brushed metal with a flip-top lid and the TSB mark engraved. They hold the full pack, keep every card flat and keep the scent in.</p>
 			<dl class="spec"><div><dt>Holds</dt><dd>The full pack</dd></div><div><dt>Lid</dt><dd>Flip-top, engraved TSB mark</dd></div><div><dt>Other styles</dt><dd>Coming soon in the app</dd></div></dl>
 		</div>
-		<div class="cases__art"><figure><span class="case case--classic"><i>TSB</i></span><figcaption>Classic · black</figcaption></figure><figure><span class="case case--magnetic"><i>TSB</i></span><figcaption>Magnetic · with ring</figcaption></figure></div>
+		<div class="cases__art"><figure><span class="case case--classic"><i>TSB</i></span><figcaption>Classic · black</figcaption></figure><figure><span class="case case--magnetic"><i>TSB</i></span><figcaption>Premium</figcaption></figure></div>
 	</div>
 </section>
 

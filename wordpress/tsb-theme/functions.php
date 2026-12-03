@@ -19,8 +19,9 @@ add_action(
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		// Cache busting: each file's version is its last-modified time, so a re-upload is picked up at once.
-		$v = fn( string $f ) => (string) filemtime( get_theme_file_path( $f ) );
+		// Cache busting: each file's version is a short hash of its contents, so any change gets a new URL
+		// (?ver=…) and browsers, page caches and CDNs fetch it fresh, however the theme was uploaded.
+		$v = fn( string $f ) => substr( (string) md5_file( get_theme_file_path( $f ) ), 0, 10 );
 		wp_enqueue_style( 'tsb-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Hanken+Grotesk:wght@800;900&display=swap', array(), null );
 		$kit = tsb_opt( 'adobe_kit' );
 		if ( $kit ) {
@@ -131,12 +132,12 @@ function tsb_logo( string $tone = 'dark' ): string {
 function tsb_card( string $tier = 'pro', array $o = array() ): string {
 	$o = array_merge(
 		array(
-			'name'     => 'Bello Habeeb Adeshina',
-			'role'     => 'Digital Solutions Partner',
-			'org'      => 'The Shina Bello',
-			'city'     => 'Abuja',
-			'initials' => 'SB',
-			'line'     => 'pro' === $tier ? 'Save my details, see my work, send me a message.' : 'Our services, client results and a direct line to Bello.',
+			'name'     => 'Your name',
+			'role'     => 'Title',
+			'org'      => 'Organisation',
+			'city'     => 'City',
+			'initials' => 'Logo', // stands in for the organisation's logo
+			'line'     => 'pro' === $tier ? 'Save my details, see my work, send me a message.' : 'Our services, client results and a direct line to us.',
 			'back'     => false,
 			'layout'   => 'horizontal',
 			'finish'   => 'pro' === $tier ? 'black' : 'colour',
@@ -144,17 +145,7 @@ function tsb_card( string $tier = 'pro', array $o = array() ): string {
 		),
 		$o
 	);
-	// Bello's own sample Premium cards carry The Shina Bello identity (Premium is printed in the customer's brand).
-	$sb  = 'premium' === $tier && 'Bello Habeeb Adeshina' === $o['name'];
-	$cls = sprintf( 'card card--%s card--%s card--%s %s %s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : 'card--front', $sb ? 'card--sb' : '', $o['class'] );
-	if ( $sb ) {
-		$logo = '<span class="sb__logo"><i></i><small>The</small><b>Shina<br>Bello</b></span>';
-		$tag  = '<span class="sb__tag">Think Digital, think Shina.</span>';
-		$body = $o['back']
-			? '<span class="sb__name">' . esc_html( $o['name'] ) . '</span><span class="sb__role">' . esc_html( $o['role'] ) . ' &amp; Technology Gifts Vendor</span>' . $tag . '<span class="sb__scan"><i></i>' . tsb_qr() . '<small>Scan to save my details</small></span><span class="sb__no">TSB Premium · Nº 000214</span>'
-			: '<span class="sb__eyebrow">' . esc_html( $o['role'] ) . '</span><span class="sb__city">' . esc_html( $o['city'] ) . ' · Worldwide</span>' . $logo . $tag;
-		return '<div class="' . esc_attr( trim( preg_replace( '/\s+/', ' ', $cls ) ) ) . '" aria-hidden="true">' . $body . '</div>';
-	}
+	$cls = sprintf( 'card card--%s card--%s card--%s %s %s', $tier, $o['finish'], $o['layout'], $o['back'] ? 'card--back' : 'card--front', $o['class'] );
 	ob_start();
 	?>
 	<div class="<?php echo esc_attr( trim( $cls ) ); ?>" aria-hidden="true">

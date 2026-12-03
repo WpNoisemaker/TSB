@@ -26,7 +26,7 @@ $tiers = array(
 		'items' => array(
 			'Stainless steel, 0.8 mm, black PVD, brushed or colour-matched',
 			'Lightly scented, so they remember you',
-			'Magnetic case and ring, included',
+			'Premium case, included',
 			'Your page, in your brand',
 			'<strong>you@yourdomain.com</strong>: connect your own mailbox from any provider',
 			'Premium badge in Community · business news with no ads',

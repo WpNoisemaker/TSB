@@ -70,11 +70,7 @@
 .card--sb.card--colour { background: linear-gradient(135deg, #2A50EE 0%, var(--sb-royal) 45%, #1838CF 100%); }
 .card--sb.card--black { background: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px), linear-gradient(120deg, #141414 0%, #232323 40%, #121212 100%); --fg: var(--sb-gold); --acc: var(--sb-gold); }
 .card--sb.card--silver { background: var(--sb-bone); --fg: var(--sb-ink); --acc: var(--sb-royal); }
-.card--sb.card--back { background: linear-gradient(to top, var(--sb-royal) 0 2.6%, transparent 2.6%), var(--sb-bone); --fg: var(--sb-ink); --acc: var(--sb-royal); }
-.card--sb.card--back.card--black { background: linear-gradient(to top, var(--sb-gold) 0 2.6%, transparent 2.6%), linear-gradient(120deg, #141414, #1d1d1d); --fg: #F4F2EC; --acc: var(--sb-gold); }
-.card--sb.card--back.card--vertical { background-size: auto; }
-.card--sb.card--back.card--vertical:not(.card--black) { background: linear-gradient(to top, var(--sb-royal) 0 1.6%, transparent 1.6%), var(--sb-bone); }
-.card--sb.card--back.card--vertical.card--black { background: linear-gradient(to top, var(--sb-gold) 0 1.6%, transparent 1.6%), linear-gradient(120deg, #141414, #1d1d1d); }
+/* the back uses the same colour as the front */
 .sb__eyebrow, .sb__city, .sb__role, .sb__scan small, .sb__no { font: 600 1.9cqw/1.3 var(--body); letter-spacing: .12em; text-transform: uppercase; }
 .sb__eyebrow { position: absolute; left: 7%; top: 10%; max-width: 50%; opacity: .85; }
 .sb__city { position: absolute; left: 7%; top: 17%; opacity: .6; }

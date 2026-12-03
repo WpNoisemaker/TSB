@@ -110,7 +110,9 @@ function tsb_app_send_paid( WC_Order $order ) {
 			'order'   => (string) $order->get_order_number(),
 			'tier'    => $tier,
 			'size'    => (int) ( $m( 'size' ) ?: tsb_catalog()['tiers'][ $tier ]['pack_size'] ),
+			'material' => $m( 'material' ) ?: ( 'premium' === $tier ? 'metal' : 'plastic' ),
 			'finish'  => $m( 'finish' ) ?: 'black',
+			'cases'   => $m( 'case_colours' ) ? array_map( 'trim', explode( ',', $m( 'case_colours' ) ) ) : array( 'black' ),
 			'layout'  => $m( 'layout' ) ?: 'horizontal',
 			'printed' => array( 'name' => $m( 'print_name' ), 'title' => $m( 'print_title' ), 'org' => $m( 'print_org' ), 'city' => $m( 'print_city' ) ),
 			'buyer'   => array( 'email' => $order->get_billing_email(), 'name' => $order->get_formatted_billing_full_name(), 'phone' => $order->get_billing_phone(), 'handle' => $m( 'email_handle' ) ),
@@ -191,9 +193,9 @@ add_action(
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="tsb-' . $order->get_order_number() . '-cards.csv"' );
 		$out = fopen( 'php://output', 'w' );
-		fputcsv( $out, array( 'order', 'card_no', 'qr_url', 'print_name', 'print_title', 'print_org', 'print_city', 'tier', 'finish', 'layout', 'welcome_code' ) );
+		fputcsv( $out, array( 'order', 'card_no', 'qr_url', 'print_name', 'print_title', 'print_org', 'print_city', 'tier', 'material', 'finish', 'layout', 'welcome_code' ) );
 		foreach ( (array) $order->get_meta( '_tsb_cards' ) as $c ) {
-			fputcsv( $out, array( $order->get_order_number(), $c['no'], $c['url'], $m( 'print_name' ), $m( 'print_title' ), $m( 'print_org' ), $m( 'print_city' ), $m( 'tier' ), $m( 'finish' ), $m( 'layout' ), $m( 'code' ) ) );
+			fputcsv( $out, array( $order->get_order_number(), $c['no'], $c['url'], $m( 'print_name' ), $m( 'print_title' ), $m( 'print_org' ), $m( 'print_city' ), $m( 'tier' ), $m( 'material' ) ?: ( 'premium' === $m( 'tier' ) ? 'metal' : 'plastic' ), $m( 'finish' ), $m( 'layout' ), $m( 'code' ) ) );
 		}
 		exit;
 	}
@@ -257,8 +259,11 @@ function tsb_rest_handoff( WP_REST_Request $req ) {
 	$item->set_name( sprintf( 'upgrade' === $kind ? 'Upgrade to TSB Premium · %d cards' : 'TSB %s · %d more cards', ucfirst( $tier ), $size ) );
 	$item->set_total( $price );
 	$order->add_item( $item );
-	foreach ( array( 'finish', 'layout', 'print_name', 'print_title', 'print_org', 'print_city', 'email_handle', 'proof_whatsapp', 'referral' ) as $k ) {
+	foreach ( array( 'material', 'finish', 'layout', 'print_name', 'print_title', 'print_org', 'print_city', 'email_handle', 'proof_whatsapp', 'referral' ) as $k ) {
 		$order->update_meta_data( '_tsb_' . $k, $prev->get_meta( '_tsb_' . $k ) );
+	}
+	if ( 'upgrade' === $kind ) { // Pro cards are plastic; an upgrade to Premium starts as metal.
+		$order->update_meta_data( '_tsb_material', 'metal' );
 	}
 	$order->update_meta_data( '_tsb_tier', $tier );
 	$order->update_meta_data( '_tsb_size', $size );

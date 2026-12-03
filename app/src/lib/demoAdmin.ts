@@ -12,7 +12,7 @@ const ROLES: Record<string, string[]> = {
 };
 
 const people: Row[] = [
-  { id: DEMO_ID, name: 'Bello Habeeb Adeshina', title: 'Digital Solutions Partner', org: 'The Shina Bello', city: 'Abuja', phone: '+2349039498519', tier: 'premium', paused: false, email_handle: 'bello', forward_to: '', therapy_minutes: 120, is_therapist: false, email: 'bello.habeeb@gmail.com', created_at: ago(24 * 30) },
+  { id: DEMO_ID, name: 'Bello Habeeb Adeshina', title: 'Digital Solutions Partner', org: 'The Shina Bello', city: 'Abuja', phone: '+2349039498519', tier: 'premium', paused: false, email_handle: 'name', forward_to: '', therapy_minutes: 120, is_therapist: false, email: 'bello.habeeb@gmail.com', created_at: ago(24 * 30) },
   { id: 'u2', name: 'Amara Mensah', title: 'Founder', org: 'Mensah Foods', city: 'Lagos', phone: '', tier: 'pro', paused: false, email_handle: 'amara', forward_to: '', therapy_minutes: 0, is_therapist: false, email: 'amara@mensahfoods.com', created_at: ago(24 * 3) },
   { id: 'u3', name: 'Dayo Eze', title: 'CEO', org: 'Kola Labs', city: 'Abuja', phone: '', tier: 'pro', paused: false, email_handle: 'dayo', forward_to: '', therapy_minutes: 60, is_therapist: false, email: 'dayo@kolalabs.ng', created_at: ago(24 * 9) },
   { id: 'u4', name: 'Ngozi Okafor', title: 'Managing Partner', org: 'Lumen', city: 'Lagos', phone: '', tier: 'premium', paused: false, email_handle: null, forward_to: '', therapy_minutes: 240, is_therapist: false, email: 'ngozi@lumen.ng', created_at: ago(24 * 20) },
