@@ -168,7 +168,10 @@ function PageEditor() {
 
           <BrandEditor premium={premium} brand={brand} onChange={setBrand} />
 
-          <button className="btn btn--fill btn--block" style={{ marginTop: 24 }} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save your page'}</button>
+          <div className="btns" style={{ marginTop: 24 }}>
+            <button className="btn btn--block" onClick={() => setFull(true)}><Icon n="out" s={16} />Preview your page</button>
+            <button className="btn btn--fill btn--block" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save your page'}</button>
+          </div>
           <p className="tiny" style={{ marginTop: 10 }}>Your page has no public address. People reach it only by scanning one of your cards. The preview is only for you.</p>
         </div>
 
