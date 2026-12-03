@@ -34,16 +34,22 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 						<input type="radio" name="tier" value="<?php echo esc_attr( $t ); ?>" <?php checked( $tier, $t ); ?>>
 						<span class="pick__art"><?php echo tsb_card( $t, array( 'class' => 'card--sm' ) ); // phpcs:ignore ?></span>
 						<b>TSB <?php echo esc_html( ucfirst( $t ) ); ?></b>
-						<small><?php echo 'pro' === $t ? esc_html( tsb_pack( 'pro' ) . ' plastic cards · TSB design · @' . $d . ' email' ) : esc_html( tsb_pack( 'premium' ) . ' metal cards · your brand · your own domain' ); ?></small>
+						<small><?php echo 'pro' === $t ? esc_html( tsb_pack( 'pro' ) . ' plastic cards · TSB design · @' . $d . ' email' ) : esc_html( tsb_pack( 'premium' ) . ' metal or plastic cards · your brand · your own domain' ); ?></small>
 						<span class="pick__foot"><b><?php echo esc_html( tsb_price( $t ) ); ?></b><small><?php echo esc_html( tsb_days( $t ) ); ?> days</small></span>
 					</label>
 				<?php endforeach; ?>
 			</div>
 			<div class="only-premium">
+				<div class="opt-preview" aria-hidden="true"><?php echo tsb_card( 'premium', array( 'class' => 'card--sm', 'finish' => 'black', 'name' => 'Your name', 'role' => 'Your title', 'org' => 'Organisation', 'city' => 'City' ) ); // phpcs:ignore ?><small data-opt-caption>Metal · Black steel · Horizontal</small></div>
+				<p class="label">Material</p>
+				<div class="chips">
+					<label><input type="radio" name="material" value="metal" checked><span>Metal</span></label>
+					<label><input type="radio" name="material" value="plastic"><span>Plastic</span></label>
+				</div>
 				<p class="label">Finish</p>
 				<div class="chips">
-					<label><input type="radio" name="finish" value="black" checked><span>Black steel</span></label>
-					<label><input type="radio" name="finish" value="silver"><span>Brushed silver</span></label>
+					<label><input type="radio" name="finish" value="black" checked><span><span class="only-metal">Black steel</span><span class="only-plastic">Matte black</span></span></label>
+					<label class="only-metal"><input type="radio" name="finish" value="silver"><span>Brushed silver</span></label>
 					<label><input type="radio" name="finish" value="colour"><span>Colour-matched</span></label>
 				</div>
 				<p class="label">Layout</p>

@@ -17,6 +17,9 @@
 
   var naira = function (n) { return '₦' + Number(n).toLocaleString('en-NG'); };
   var tier = function () { return (form.querySelector('[name=tier]:checked') || {}).value || 'pro'; };
+  // Premium comes in metal or plastic; Pro is always plastic.
+  var material = function () { return tier() === 'premium' && val('material') === 'plastic' ? 'plastic' : (tier() === 'premium' ? 'metal' : 'plastic'); };
+  var FINISH = { metal: { black: 'Black steel', silver: 'Brushed silver', colour: 'Colour-matched' }, plastic: { black: 'Matte black', colour: 'Colour-matched' } };
   var order = function () { return tier() === 'premium' ? [1, 2, 3, 4] : [1, 2, 4]; };
   var $ = function (s) { return form.querySelector(s); };
   var val = function (n) { var el = form.querySelector('[name="' + n + '"]:checked') || form.querySelector('[name="' + n + '"]'); return el ? (el.value || '').trim() : ''; };
@@ -58,20 +61,26 @@
   function update() {
     var t = tier(), tc = C.tiers[t];
     form.dataset.tier = t;
+    var m = material();
+    form.dataset.material = m;
+    // a finish that doesn't exist for this material (brushed silver on plastic) falls back to black
+    if (t === 'premium' && !FINISH[m][val('finish')]) { var bk = $('[name=finish][value=black]'); if (bk) bk.checked = true; }
     form.dataset.finish = val('finish') || 'black';
     form.querySelectorAll('.card').forEach(function (c) {
       if (c.closest('.pick__opt')) return;
-      c.classList.remove('card--pro', 'card--premium', 'card--black', 'card--silver', 'card--colour', 'card--vertical', 'card--horizontal');
+      c.classList.remove('card--pro', 'card--premium', 'card--black', 'card--silver', 'card--colour', 'card--vertical', 'card--horizontal', 'card--metal', 'card--plastic');
       c.classList.add('card--' + t);
-      if (t === 'premium') c.classList.add('card--' + form.dataset.finish, 'card--' + (val('layout') || 'horizontal'));
+      if (t === 'premium') c.classList.add('card--' + form.dataset.finish, 'card--' + (val('layout') || 'horizontal'), 'card--' + m);
       else c.classList.add('card--black', 'card--horizontal');
     });
+    var cap = $('[data-opt-caption]');
+    if (cap) cap.textContent = (m === 'plastic' ? 'Plastic' : 'Metal') + ' · ' + FINISH[m][form.dataset.finish] + ' · ' + (val('layout') === 'vertical' ? 'Vertical' : 'Horizontal');
     var bind = { name: 'print_name', role: 'print_title', org: 'print_org', city: 'print_city' };
     var ph = { name: 'Your name', role: 'Your title', org: 'Organisation', city: 'City' };
     Object.keys(bind).forEach(function (k) {
       form.querySelectorAll('.preview [data-bind=' + k + '], .summary [data-bind=' + k + ']').forEach(function (el) { el.textContent = val(bind[k]) || ph[k]; });
     });
-    $('[data-sum-name]').textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + tc.pack_size + (t === 'pro' ? ' plastic' : ' metal') + ' cards';
+    $('[data-sum-name]').textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + tc.pack_size + ' ' + material() + ' cards';
     $('[data-sum-price]').textContent = naira(tc.price);
     $('[data-sum-total]').textContent = naira(tc.price);
     $('[data-sum-case]').textContent = t === 'pro' ? 'Classic case' : 'Magnetic case and ring';
@@ -101,7 +110,7 @@
   function review() {
     var t = tier(), files = (function () { var f = {}; ['logo', 'guidelines', 'font'].forEach(function (k) { var el = $('[name=' + k + ']'); f[k] = el && el.files && el.files[0] ? el.files[0].name : ''; }); return f; })();
     var rows = [
-      [1, 'Cards', 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + (t === 'premium' ? ' · ' + ({ black: 'Black steel', silver: 'Brushed silver', colour: 'Colour-matched' }[val('finish')] || '') + ' · ' + (val('layout') === 'vertical' ? 'Vertical' : 'Horizontal') : ' · Black')],
+      [1, 'Cards', 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + (t === 'premium' ? ' · ' + (material() === 'plastic' ? 'Plastic' : 'Metal') + ' · ' + (FINISH[material()][val('finish')] || '') + ' · ' + (val('layout') === 'vertical' ? 'Vertical' : 'Horizontal') : ' · Plastic · Black')],
       [2, 'On the card', [val('print_name'), val('print_title'), val('print_org'), val('print_city')].filter(Boolean).join(' · ') + (val('email_handle') ? ' · ' + val('email_handle') + '@' + C.email.pro_domain : '')]
     ];
     if (t === 'premium') {
