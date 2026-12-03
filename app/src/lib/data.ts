@@ -199,6 +199,11 @@ export const auth = {
     const { error } = await sb!.auth.verifyOtp({ email, token, type: 'email' });
     if (error) throw new Error('That code didn’t work. Check it, or ask for a new one.');
   },
+  async signInWithPassword(email: string, password: string) {
+    if (DEMO) return demoSignIn();
+    const { error } = await sb!.auth.signInWithPassword({ email, password });
+    if (error) throw new Error('That email or password didn’t work.');
+  },
   async signOut() {
     if (DEMO) { demoSignedIn = false; try { localStorage.setItem('tsb-demo', 'out'); } catch { /* private mode */ } demoListeners.forEach((f) => f()); return; }
     await sb!.auth.signOut();

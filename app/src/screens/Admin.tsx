@@ -114,23 +114,45 @@ function Head({ title, sub, right }: { title: string; sub?: string; right?: Reac
   );
 }
 
-// ---------- Sign in (team members may have no cards, so it's email + code) ----------
+// ---------- Sign in ----------
+// The owner signs in with email + password. Team members, who may have no password,
+// can switch to a 6-digit email code instead. Either way the role is checked on the server.
 function SignIn() {
+  const [mode, setMode] = useState<'password' | 'code'>('password');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const { busy, err, run } = useAction();
   return (
-    <form style={{ marginTop: 56 }} onSubmit={(e) => { e.preventDefault(); run(async () => { if (!sent) { await auth.sendCode(email.trim()); setSent(true); } else await auth.verifyCode(email.trim(), code.trim()); }); }}>
+    <form style={{ marginTop: 56 }} onSubmit={(e) => {
+      e.preventDefault();
+      run(async () => {
+        if (mode === 'password') await auth.signInWithPassword(email.trim(), password);
+        else if (!sent) { await auth.sendCode(email.trim()); setSent(true); }
+        else await auth.verifyCode(email.trim(), code.trim());
+      });
+    }}>
       <p className="k">TSB Admin</p>
       <h1 className="h2" style={{ marginTop: 8 }}>Sign in</h1>
-      <p className="small" style={{ margin: '10px 0 24px' }}>{sent ? `We sent a 6-digit code to ${email}.` : 'Use the email the owner added to the team. We’ll email you a code.'}</p>
-      {!sent
-        ? <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        : <Field label="Code"><input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></Field>}
+      <p className="small" style={{ margin: '10px 0 24px' }}>
+        {mode === 'password' ? 'Sign in with your email and password.'
+          : sent ? `We sent a 6-digit code to ${email}.`
+          : 'We’ll email you a 6-digit code.'}
+      </p>
+      {mode === 'password'
+        ? <>
+            <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Password"><input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          </>
+        : !sent
+          ? <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          : <Field label="Code"><input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></Field>}
       {err && <p className="err" role="alert">{err}</p>}
-      <button className="btn btn--fill btn--block" style={{ marginTop: 20 }} disabled={busy}>{busy ? 'One moment' : sent ? 'Sign in' : 'Email me a code'}</button>
-      {sent && <button type="button" className="btn btn--ghost btn--block" onClick={() => { setSent(false); setCode(''); }}>Use another email</button>}
+      <button className="btn btn--fill btn--block" style={{ marginTop: 20 }} disabled={busy}>{busy ? 'One moment' : mode === 'code' && !sent ? 'Email me a code' : 'Sign in'}</button>
+      {mode === 'password'
+        ? <button type="button" className="btn btn--ghost btn--block" onClick={() => { setMode('code'); setSent(false); setCode(''); }}>Email me a code instead</button>
+        : <button type="button" className="btn btn--ghost btn--block" onClick={() => { setMode('password'); setSent(false); setCode(''); }}>Use a password instead</button>}
     </form>
   );
 }
