@@ -11,9 +11,12 @@ export default handle(async (req: VercelRequest) => {
 
   if (b.a === 'therapists') {
     // Every active therapist added in Admin. Read with the server key so the list never depends on RLS set-up.
-    const { data, error } = await db().from('therapists').select('id, name, credentials, bio, slots').eq('active', true).order('name');
-    if (error) throw new HttpError(500, 'Couldn’t load the psychologists. Please try again.');
-    return { therapists: data || [] };
+    const { data, error } = await db().from('therapists').select('id, name, credentials, bio, slots, active').order('name');
+    if (error) throw new HttpError(500, `Couldn’t load the psychologists: ${error.message}`);
+    const rows = data || [];
+    // `active` is "Taking bookings" in Admin. A null counts as on, like a new therapist.
+    const on = rows.filter((t) => t.active !== false);
+    return { therapists: on.map(({ active: _a, ...t }) => ({ ...t, slots: Array.isArray(t.slots) ? t.slots : [] })), off: rows.length - on.length };
   }
 
   if (b.a === 'order') {
