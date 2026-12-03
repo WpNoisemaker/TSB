@@ -40,7 +40,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 						<span class="pick__art"><?php echo tsb_card( $t, array( 'class' => 'card--sm' ) ); // phpcs:ignore ?></span>
 						<b>TSB <?php echo esc_html( ucfirst( $t ) ); ?></b>
 						<small><?php echo 'pro' === $t ? esc_html( tsb_pack( 'pro' ) . ' plastic cards · TSB design · @' . $d . ' email' ) : esc_html( tsb_pack( 'premium' ) . ' metal or plastic cards · your brand · your own domain' ); ?></small>
-						<span class="pick__foot"><b><?php echo esc_html( tsb_price( $t ) ); ?></b><small><?php echo esc_html( tsb_days( $t ) ); ?> days</small></span>
+						<span class="pick__foot"><b><?php echo 'premium' === $t ? esc_html( 'From ' . tsb_naira( min( (int) ( tsb_cat()['tiers']['premium']['price_plastic'] ?? PHP_INT_MAX ), (int) tsb_cat()['tiers']['premium']['price'] ) ) ) : esc_html( tsb_price( $t ) ); ?></b><small><?php echo esc_html( tsb_days( $t ) ); ?> days</small></span>
 					</label>
 				<?php endforeach; ?>
 			</div>
@@ -62,7 +62,17 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 					<label><input type="radio" name="layout" value="vertical"><span>Vertical</span></label>
 				</div>
 			</div>
-			<div class="callout callout--light"><b>Your case is included</b><p><span class="only-pro">Pro ships with the classic case in black.</span><span class="only-premium">Premium ships with the premium case.</span> TSB Card is a complimentary card, not an ID. You give them away, and when your pack runs out you order more from the app.</p></div>
+			<?php $cs = tsb_cat()['cases'] ?? array( 'colours' => array( 'gold', 'silver', 'black' ), 'extra_price' => 0 ); ?>
+			<div class="only-premium">
+				<p class="label">Case colour</p>
+				<div class="chips chips--cases">
+					<?php foreach ( $cs['colours'] as $col ) : ?>
+						<label><input type="checkbox" name="cases[]" value="<?php echo esc_attr( $col ); ?>" <?php checked( 'black', $col ); ?>><span><i class="sw sw--<?php echo esc_attr( $col ); ?>"></i><?php echo esc_html( ucfirst( $col ) ); ?></span></label>
+					<?php endforeach; ?>
+				</div>
+				<p class="hint">One case is included. Want more than one colour? Pick each one; every extra case adds <?php echo esc_html( tsb_naira( (int) $cs['extra_price'] ) ); ?>.</p>
+			</div>
+			<div class="callout callout--light"><b>Your case is included</b><p><span class="only-pro">Pro ships with one metal case in black.</span><span class="only-premium">Premium ships with a metal case in the colour you pick, and you can add more.</span> TSB Card is a complimentary card, not an ID. You give them away, and when your pack runs out you order more from the app.</p></div>
 		</fieldset>
 
 		<fieldset data-step="2" hidden>
@@ -138,6 +148,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 			<div><dt data-sum-name>—</dt><dd data-sum-price>—</dd></div>
 			<div class="only-premium"><dt>Design and WhatsApp proof</dt><dd>Included</dd></div>
 			<div><dt data-sum-case>Case</dt><dd>Included</dd></div>
+			<div data-sum-extra hidden><dt data-sum-extra-name>Extra cases</dt><dd data-sum-extra-price></dd></div>
 			<div><dt>Email @<?php echo esc_html( $d ); ?></dt><dd>Included</dd></div>
 			<div><dt>TSB App and your page</dt><dd>Included</dd></div>
 			<div><dt>Delivery in Nigeria</dt><dd>Included</dd></div>

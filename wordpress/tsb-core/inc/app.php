@@ -112,6 +112,7 @@ function tsb_app_send_paid( WC_Order $order ) {
 			'size'    => (int) ( $m( 'size' ) ?: tsb_catalog()['tiers'][ $tier ]['pack_size'] ),
 			'material' => $m( 'material' ) ?: ( 'premium' === $tier ? 'metal' : 'plastic' ),
 			'finish'  => $m( 'finish' ) ?: 'black',
+			'cases'   => $m( 'case_colours' ) ? array_map( 'trim', explode( ',', $m( 'case_colours' ) ) ) : array( 'black' ),
 			'layout'  => $m( 'layout' ) ?: 'horizontal',
 			'printed' => array( 'name' => $m( 'print_name' ), 'title' => $m( 'print_title' ), 'org' => $m( 'print_org' ), 'city' => $m( 'print_city' ) ),
 			'buyer'   => array( 'email' => $order->get_billing_email(), 'name' => $order->get_formatted_billing_full_name(), 'phone' => $order->get_billing_phone(), 'handle' => $m( 'email_handle' ) ),

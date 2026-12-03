@@ -233,9 +233,7 @@ ol, ul { padding: 0; list-style: none; }
 .card--sb.card--colour { background: linear-gradient(135deg, #2A50EE 0%, var(--sb-royal) 45%, #1838CF 100%); }
 .card--sb.card--black { background: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px), linear-gradient(120deg, #141414 0%, #232323 40%, #121212 100%); --fg: var(--sb-gold); --acc: var(--sb-gold); }
 .card--sb.card--silver { background: var(--sb-bone); --fg: var(--sb-ink); --acc: var(--sb-royal); }
-.card--sb.card--back { background: var(--sb-bone); --fg: var(--sb-ink); --acc: var(--sb-royal); }
-.card--sb.card--back.card--black { background: linear-gradient(120deg, #141414, #1d1d1d); --fg: #F4F2EC; --acc: var(--sb-gold); }
-.card--sb.card--back.card--vertical { background-size: auto; }
+/* the back uses the same colour as the front */
 .sb__eyebrow, .sb__city, .sb__role, .sb__scan small, .sb__no { font: 600 1.9cqw/1.3 var(--body); letter-spacing: .12em; text-transform: uppercase; }
 .sb__eyebrow { position: absolute; left: 7%; top: 10%; max-width: 50%; opacity: .85; }
 .sb__city { position: absolute; left: 7%; top: 17%; opacity: .6; }
@@ -533,6 +531,8 @@ ol, ul { padding: 0; list-style: none; }
 /* selected: the label itself is styled too, so it shows on every phone browser, not only where input + span repaints */
 .chips label:has(input:checked) > span, .chips input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
 .chips label:has(input:checked) > span::before, .chips input:checked + span::before { content: ''; width: 5px; height: 9px; margin: -3px 2px 0 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.chips .sw { width: 16px; height: 16px; flex: none; }
+.chips .sw--black { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
 .chips input:focus-visible + span { outline: 2px solid var(--gold-3); outline-offset: 2px; }
 .order[data-material=metal] .only-plastic, .order[data-material=plastic] .only-metal { display: none !important; }
 .mprev { display: none; }

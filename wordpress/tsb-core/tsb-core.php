@@ -43,7 +43,15 @@ function tsb_catalog(): array {
 				'reorder_price' => (int) $o['premium_reorder'],
 				'delivery_days' => array( (int) $o['premium_days_min'], (int) $o['premium_days_max'] ),
 				'default_case'  => 'magnetic',
+				// Premium comes in metal (price) or plastic (price_plastic); one case is included
+				// and every extra case colour adds cases.extra_price.
+				'price_plastic' => (int) $o['premium_plastic'],
 			),
+		),
+		'cases'        => array(
+			'colours'     => array( 'gold', 'silver', 'black' ),
+			'pro'         => 'black',
+			'extra_price' => (int) $o['extra_case'],
 		),
 		'upgrade'      => array(
 			'from'   => 'pro',
@@ -81,6 +89,26 @@ add_action(
 		);
 	}
 );
+
+/**
+ * What an order costs. Pro: one price, one black case. Premium: the metal or plastic price,
+ * one case included, each further case colour adds the extra-case price.
+ * $cases: colours chosen (gold, silver, black); unknown values are dropped.
+ */
+function tsb_order_price( string $tier, string $material, array $cases ): array {
+	$c = tsb_catalog();
+	if ( 'premium' !== $tier ) {
+		$p = $c['tiers']['pro']['price'];
+		return array( 'base' => $p, 'cases' => array( 'black' ), 'extra_cases' => 0, 'extra_price' => 0, 'total' => $p );
+	}
+	$cases = array_values( array_unique( array_intersect( array_map( 'strval', $cases ), $c['cases']['colours'] ) ) );
+	if ( ! $cases ) {
+		$cases = array( 'black' );
+	}
+	$base  = 'plastic' === $material ? $c['tiers']['premium']['price_plastic'] : $c['tiers']['premium']['price'];
+	$extra = count( $cases ) - 1;
+	return array( 'base' => $base, 'cases' => $cases, 'extra_cases' => $extra, 'extra_price' => $c['cases']['extra_price'], 'total' => $base + $extra * $c['cases']['extra_price'] );
+}
 
 /** "₦85,000" */
 function tsb_naira( int $amount ): string {
