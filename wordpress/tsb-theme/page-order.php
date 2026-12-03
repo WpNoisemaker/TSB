@@ -24,6 +24,11 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 
 <form class="order wrap" id="order" novalidate data-tier="<?php echo esc_attr( $tier ); ?>">
 	<div class="order__main">
+		<?php // Phones: one live card, front and back, that follows every choice and every letter typed (desktop has the summary card). ?>
+		<div class="mprev" aria-hidden="true">
+			<?php echo tsb_flipcard( $tier, array( 'class' => 'mprev__card' ), 'mprev__flip' ); // phpcs:ignore ?>
+			<small data-opt-caption></small>
+		</div>
 
 		<fieldset data-step="1">
 			<legend class="h1">Choose your cards</legend>
@@ -40,7 +45,6 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 				<?php endforeach; ?>
 			</div>
 			<div class="only-premium">
-				<div class="opt-preview" aria-hidden="true"><?php echo tsb_card( 'premium', array( 'class' => 'card--sm', 'finish' => 'black', 'name' => 'Your name', 'role' => 'Your title', 'org' => 'Organisation', 'city' => 'City' ) ); // phpcs:ignore ?><small data-opt-caption>Metal · Black steel · Horizontal</small></div>
 				<p class="label">Material</p>
 				<div class="chips">
 					<label><input type="radio" name="material" value="metal" checked><span>Metal</span></label>
@@ -58,7 +62,7 @@ $tier = 'premium' === ( $_GET['tier'] ?? '' ) ? 'premium' : 'pro'; // phpcs:igno
 					<label><input type="radio" name="layout" value="vertical"><span>Vertical</span></label>
 				</div>
 			</div>
-			<div class="callout callout--light"><b>Your case is included</b><p><span class="only-pro">Pro ships with the classic case in black.</span><span class="only-premium">Premium ships with the magnetic case and a ring for phones without magnets.</span> TSB Card is a complimentary card, not an ID. You give them away, and when your pack runs out you order more from the app.</p></div>
+			<div class="callout callout--light"><b>Your case is included</b><p><span class="only-pro">Pro ships with the classic case in black.</span><span class="only-premium">Premium ships with the premium case.</span> TSB Card is a complimentary card, not an ID. You give them away, and when your pack runs out you order more from the app.</p></div>
 		</fieldset>
 
 		<fieldset data-step="2" hidden>

@@ -348,7 +348,7 @@ function Upgrade() {
   if (me.tier === 'premium') return <><Bar title="Upgrade" /><Empty title="You’re on Premium." /></>;
   const days = cat?.tiers.premium.delivery_days;
   const perks = [
-    `${cat?.tiers.premium.pack_size ?? 25} stainless-steel cards in your brand, with a magnetic case`,
+    `${cat?.tiers.premium.pack_size ?? 25} metal or plastic cards in your brand, with a metal case`,
     'Your page in your own colours and font',
     'A Premium badge by your name in Community, even when you post anonymously',
     'Save and bookmark Community posts',
@@ -410,7 +410,7 @@ function Cases() {
   return (
     <div className="screen">
       <Bar title="Cases" />
-      <div className="tile"><p className="k k--gold">Included</p><p className="h3" style={{ marginTop: 6 }}>{me.tier === 'premium' ? 'Magnetic case + ring' : 'Classic case'}</p><p className="small">{me.tier === 'premium' ? 'Black, magnetic, with a ring for phones without magnets.' : 'Black, holds the full pack, flip-top with the TSB mark.'}</p></div>
+      <div className="tile"><p className="k k--gold">Included</p><p className="h3" style={{ marginTop: 6 }}>{me.tier === 'premium' ? 'Premium case' : 'Classic case'}</p><p className="small">{me.tier === 'premium' ? 'Black, magnetic, with a ring for phones without magnets.' : 'Black, holds the full pack, flip-top with the TSB mark.'}</p></div>
       <div className="tile" style={{ marginTop: 8 }}>
         <p className="k">Coming soon</p><p className="h3" style={{ marginTop: 6 }}>Gold and silver cases</p><p className="small">Other styles and colours. We’ll tell you when they’re ready.</p>
         <button className="btn btn--sm" style={{ marginTop: 12 }} disabled={asked} onClick={async () => { await db.insert('notifications', { kind: 'cases', text: 'We’ll tell you when new cases are ready.' }).catch(() => {}); try { localStorage.setItem('tsb-case-notify', '1'); } catch { /* */ } setAsked(true); toast('We’ll let you know.'); }}>{asked ? 'We’ll let you know' : 'Notify me'}</button>

@@ -6,7 +6,7 @@ $d = tsb_email_domain();
 <div class="phones">
 	<figure>
 		<div class="phone" aria-hidden="true"><div class="scr">
-			<small class="scr__k">Monday · 2 November</small><b class="scr__h">Morning, Bello.</b>
+			<small class="scr__k">Monday · 2 November</small><b class="scr__h">Good morning.</b>
 			<div class="scr__stats"><small>Your card · last 7 days</small><div><span><b>23</b>Page visits</span><span><b>11</b>Saved you</span><span><b>5</b>Emails</span></div><i class="scr__bars"><em style="--h:30%"></em><em style="--h:45%"></em><em style="--h:25%"></em><em class="g" style="--h:80%"></em><em style="--h:50%"></em><em style="--h:35%"></em><em style="--h:55%"></em></i></div>
 			<div class="scr__row"><b class="scr__av">10:00</b><span><b>Kunle Ogunleye · 30 min</b>Google Meet, booked from your page</span></div>
 			<small class="scr__k">Follow up today</small>
@@ -29,7 +29,7 @@ $d = tsb_email_domain();
 	<figure>
 		<div class="phone" aria-hidden="true"><div class="scr">
 			<b class="scr__t">Community</b>
-			<div class="scr__dark"><span><b>Post as</b>Bello Habeeb Adeshina · or Quiet Falcon 82</span></div>
+			<div class="scr__dark"><span><b>Post as</b>Your name · or Quiet Falcon 82</span></div>
 			<div class="scr__post"><small>Amber Heron 14 · <em class="scr__tag scr__tag--k">Premium</em></small><b>How do you tell a co-founder they’re the bottleneck?</b>We’ve been friends for twelve years…</div>
 			<div class="scr__post"><small>Ngozi Okafor · Hiring</small><b>First senior hire: pay above market or offer equity?</b>Series A in Lagos, 22 people…</div>
 		</div></div>

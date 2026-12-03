@@ -167,7 +167,7 @@ else :
 						<p class="label">Your case</p>
 						<?php $case = 'magnetic' === $latest->get_meta( '_tsb_case' ) ? 'magnetic' : 'classic'; ?>
 						<span class="case case--<?php echo esc_attr( $case ); ?> acct__case"><i>TSB</i></span>
-						<p class="acct__row"><b><?php echo esc_html( ucfirst( $case ) ); ?> case</b></p>
+						<p class="acct__row"><b><?php echo esc_html( 'magnetic' === $case ? 'Premium' : 'Classic' ); ?> case</b></p>
 						<p class="small">Comes with order TSB-<?php echo esc_html( $latest->get_order_number() ); ?>. Extra cases are coming to the app.</p>
 					</div>
 				<?php endif; ?>

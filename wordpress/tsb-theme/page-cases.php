@@ -1,10 +1,10 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 get_header();
-get_template_part( 'parts/hero', null, array( 'e' => 'Cases', 't' => 'Every pack comes with a case.', 'd' => 'Every pack ships in a brushed-metal case that keeps your cards flat and scented. Classic with Pro, magnetic with Premium, in black, gold or silver.' ) );
+get_template_part( 'parts/hero', null, array( 'e' => 'Cases', 't' => 'Every pack comes with a case.', 'd' => 'Every pack ships in a brushed-metal case that keeps your cards flat and scented. Classic with Pro, premium with Premium, in black, gold or silver.' ) );
 $cases = array(
 	array( 'classic', 'Classic case', 'With TSB Pro', 'A slim flip-top metal case for your desk, bag or jacket.', array( 'Hand-finished edges and a thumb cut-out', 'Holds the full pack of ' . tsb_pack( 'pro' ) . ' cards', 'Included with every Pro pack' ) ),
-	array( 'magnetic', 'Magnetic case', 'With TSB Premium', 'The same metal case with a magnet that snaps onto the back of your phone. A ring is included for phones without magnets.', array( 'Holds your ' . tsb_pack( 'premium' ) . ' steel cards flat', 'Snaps onto your phone, ring included', 'Included with every Premium pack' ) ),
+	array( 'magnetic', 'Premium case', 'With TSB Premium', 'The same slim flip-top metal case, made to hold Premium cards.', array( 'Hand-finished edges and a thumb cut-out', 'Holds your ' . tsb_pack( 'premium' ) . ' cards flat', 'Included with every Premium pack' ) ),
 );
 ?>
 <section class="wrap casegrid">

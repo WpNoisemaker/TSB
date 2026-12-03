@@ -76,16 +76,16 @@
       else c.classList.add('card--black', 'card--horizontal');
     });
     var cap = $('[data-opt-caption]');
-    if (cap) cap.textContent = (m === 'plastic' ? 'Plastic' : 'Metal') + ' · ' + FINISH[m][form.dataset.finish] + ' · ' + (val('layout') === 'vertical' ? 'Vertical' : 'Horizontal');
+    if (cap) cap.textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + (m === 'plastic' ? 'Plastic' : 'Metal') + ' · ' + (t === 'pro' ? 'Black' : FINISH[m][form.dataset.finish]) + ' · ' + (t === 'premium' && val('layout') === 'vertical' ? 'Vertical' : 'Horizontal');
     var bind = { name: 'print_name', role: 'print_title', org: 'print_org', city: 'print_city' };
     var ph = { name: 'Your name', role: 'Your title', org: 'Organisation', city: 'City' };
     Object.keys(bind).forEach(function (k) {
-      form.querySelectorAll('.preview [data-bind=' + k + '], .summary [data-bind=' + k + ']').forEach(function (el) { el.textContent = val(bind[k]) || ph[k]; });
+      form.querySelectorAll('[data-bind=' + k + ']').forEach(function (el) { el.textContent = val(bind[k]) || ph[k]; });
     });
     $('[data-sum-name]').textContent = 'TSB ' + (t === 'pro' ? 'Pro' : 'Premium') + ' · ' + tc.pack_size + ' ' + material() + ' cards';
     $('[data-sum-price]').textContent = naira(tc.price);
     $('[data-sum-total]').textContent = naira(tc.price);
-    $('[data-sum-case]').textContent = t === 'pro' ? 'Classic case' : 'Magnetic case and ring';
+    $('[data-sum-case]').textContent = t === 'pro' ? 'Classic case' : 'Premium case';
     var a = addDays(tc.delivery_days[0]), b = addDays(tc.delivery_days[1]);
     var range = tc.delivery_days[0] + '–' + tc.delivery_days[1] + ' days';
     $('[data-sum-eta]').textContent = 'Arrives in ' + range + (t === 'premium' ? ', after your proof' : ' · ' + fmt(a) + ' – ' + fmt(b));
@@ -127,6 +127,7 @@
   /* ---------- navigation ---------- */
   function show(n, fromHistory) {
     step = n;
+    form.dataset.step = n;
     far = Math.max(far, n);
     steps.forEach(function (f) { f.hidden = +f.dataset.step !== n; });
     err.hidden = true;
