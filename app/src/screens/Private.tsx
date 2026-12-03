@@ -1,10 +1,10 @@
 // J4 Private space (mood, journal, therapy), J5 therapy session, J6 Money. Kept apart from Network, notifications and your profile.
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { db, DEMO } from '../lib/data';
+import { db, DEMO, server } from '../lib/data';
 import type { Bill, Envelope, Goal, JournalEntry, Mood, Therapist, TherapyMessage, TherapySession } from '../lib/types';
 import { dayMonth, lagosToday, naira, time, weekday } from '../lib/format';
-import { Bar, Empty, Field, Icon, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
+import { Bar, Empty, ErrorNote, Field, Icon, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
 
 export default function Private() {
   const { pathname } = useLocation();
@@ -127,18 +127,25 @@ function Journal({ k, back }: { k: CryptoKey; back: () => void }) {
 // ---------- Therapy: book from your monthly time bank, chat during the session, archived after ----------
 function Therapy({ back }: { back: () => void }) {
   const { me } = useApp();
-  const { data, reload } = useLoad(async () => {
-    const [ts, ss] = await Promise.all([db.list<Therapist>('therapists'), db.list<TherapySession>('therapy_sessions', { order: ['starts_at', false] })]);
+  const { data, error, reload } = useLoad(async () => {
+    // The list of psychologists comes from the server, so every active therapist TSB adds in Admin shows up
+    // here no matter how the table's row-level security was set up.
+    const [ts, ss] = await Promise.all([
+      server<{ therapists: Therapist[] }>('me', { a: 'therapists' }).then((r) => r.therapists || []),
+      db.list<TherapySession>('therapy_sessions', { order: ['starts_at', false] }),
+    ]);
     return { ts, ss };
   });
   const [chat, setChat] = useState<TherapySession | null>(null);
   const [book, setBook] = useState<Therapist | null>(null);
+  if (error && !data) return <div className="screen"><header className="bar"><button className="bar__btn" aria-label="Back" onClick={back}><Icon n="back" s={22} /></button><h1 className="bar__t">Therapy</h1><span /></header><ErrorNote error={error} retry={reload} /></div>;
   if (!data) return <Skeleton />;
   if (chat) return <Session s={chat} t={data.ts.find((t) => t.id === chat.therapist)} back={() => setChat(null)} />;
   const month = lagosToday().slice(0, 7);
   const used = data.ss.filter((s) => s.status === 'booked' && s.client === me.id && s.starts_at.slice(0, 7) === month).reduce((n, s) => n + s.minutes, 0);
   const left = Math.max(0, me.therapy_minutes - used);
-  const mine = me.is_therapist ? data.ss.filter((s) => s.therapist === me.id) : data.ss.filter((s) => s.client === me.id);
+  const mine = me.is_therapist ? data.ss.filter((s) => s.therapist === me.id || s.client === me.id) : data.ss.filter((s) => s.client === me.id);
+  const others = data.ts.filter((t) => t.id !== me.id);
   return (
     <div className="screen">
       <header className="bar"><button className="bar__btn" aria-label="Back" onClick={back}><Icon n="back" s={22} /></button><h1 className="bar__t">Therapy</h1><span /></header>
@@ -165,20 +172,19 @@ function Therapy({ back }: { back: () => void }) {
           </div>
         </section>
       )}
-      {!me.is_therapist && (
-        <section className="sec">
-          <div className="sec__h"><span className="k">Psychologists</span></div>
-          <div className="list">
-            {data.ts.map((t) => (
-              <button key={t.id} onClick={() => setBook(t)}>
-                <span className="list__main"><span className="list__t">{t.name}</span><span className="list__s">{t.credentials}. {t.bio}</span></span>
-                <Icon n="chev" s={18} />
-              </button>
-            ))}
-            {!data.ts.length && <Empty title="Psychologists are being added." />}
-          </div>
-        </section>
-      )}
+      {/* Shown to everyone, therapists included: a member TSB also set up as a therapist can still book someone else. */}
+      <section className="sec">
+        <div className="sec__h"><span className="k">Psychologists</span></div>
+        <div className="list">
+          {others.map((t) => (
+            <button key={t.id} onClick={() => setBook(t)}>
+              <span className="list__main"><span className="list__t">{t.name}</span><span className="list__s">{t.credentials}. {t.bio}</span></span>
+              <Icon n="chev" s={18} />
+            </button>
+          ))}
+          {!others.length && <Empty title="Psychologists are being added." />}
+        </div>
+      </section>
       <p className="tiny" style={{ marginTop: 14 }}>Sessions are a private chat between you and your psychologist; TSB staff don’t read them. If you’re in danger right now, call 112.</p>
       <BookSheet t={book} left={left} onClose={() => setBook(null)} onBooked={() => { setBook(null); reload(); }} />
     </div>
@@ -214,7 +220,8 @@ function BookSheet({ t, left, onClose, onBooked }: { t: Therapist | null; left: 
         <div className="chips" style={{ marginTop: 8, flexWrap: 'wrap', overflow: 'visible', margin: '8px 0 0', padding: 0 }}>
           {slots.map((s) => <button key={s} className="chip" aria-pressed={s === at} onClick={() => setAt(s)}>{weekday(s)} {dayMonth(s)} · {time(s)}</button>)}
         </div>
-        <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={!at || busy || left < 50} onClick={() => run(async () => { await db.insert('therapy_sessions', { therapist: t.id, starts_at: at, minutes: 50, status: 'booked', client: me.id }); toast('Booked. The chat opens 5 minutes before.'); onBooked(); })}>{left < 50 ? 'Not enough time left this month' : 'Book 50 minutes'}</button>
+        {!slots.length && <p className="small" style={{ marginTop: 8 }}>No open times in the next two weeks yet. Check back soon.</p>}
+        <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={!at || busy || left < 50} onClick={() => run(async () => { await db.insert('therapy_sessions', { therapist: t.id, starts_at: at, minutes: 50, status: 'booked', client: me.id }); toast('Booked. The chat opens 5 minutes before.'); onBooked(); })}>{!me.therapy_minutes ? 'Ask TSB to add therapy time' : left < 50 ? 'Not enough time left this month' : 'Book 50 minutes'}</button>
         {err && <p className="err">{err}</p>}
       </>}
     </Sheet>

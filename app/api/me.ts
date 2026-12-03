@@ -9,6 +9,13 @@ export default handle(async (req: VercelRequest) => {
   const u = await user(req);
   const b = (req.body || {}) as Record<string, string>;
 
+  if (b.a === 'therapists') {
+    // Every active therapist added in Admin. Read with the server key so the list never depends on RLS set-up.
+    const { data, error } = await db().from('therapists').select('id, name, credentials, bio, slots').eq('active', true).order('name');
+    if (error) throw new HttpError(500, 'Couldn’t load the psychologists. Please try again.');
+    return { therapists: data || [] };
+  }
+
   if (b.a === 'order') {
     const kind = b.kind === 'upgrade' ? 'upgrade' : 'reorder';
     const { data: pack } = await db().from('packs').select('woo_order, tier').eq('owner', u.id).not('woo_order', 'is', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
