@@ -102,7 +102,7 @@ const bills: Bill[] = [
   { id: 'l2', name: 'Internet', amount: 25000, due_day: 5, paid_month: day(0).slice(0, 7) },
 ];
 const therapists: Therapist[] = [
-  { id: 'th1', name: 'Dr Funmi Adebayo', credentials: 'Clinical psychologist · MDCN registered', bio: 'Stress, burnout and work-life decisions for founders and leaders.', slots: [{ day: 2, start: '18:00' }, { day: 4, start: '18:00' }, { day: 6, start: '10:00' }] },
+  { id: 'th1', name: 'Dr Funmi Adebayo', credentials: 'Clinical psychologist · MDCN registered', bio: 'Stress, burnout and work-life decisions for founders and leaders.', slots: [{ day: 2, start: '18:00' }, { day: 4, start: '18:00' }, { day: 6, start: '10:00' }], dates: [{ date: day(5), start: '14:00' }], days_off: [day(8)] },
   { id: 'th2', name: 'Ibrahim Musa, MSc', credentials: 'Counselling psychologist', bio: 'Anxiety, relationships and grief. English and Hausa.', slots: [{ day: 1, start: '19:00' }, { day: 3, start: '19:00' }] },
 ];
 const sessions: TherapySession[] = [{ id: 's1', client: DEMO_ID, therapist: 'th1', starts_at: ago(24 * 6), minutes: 50, status: 'booked' }];

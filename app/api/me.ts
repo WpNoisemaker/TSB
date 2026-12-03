@@ -11,12 +11,17 @@ export default handle(async (req: VercelRequest) => {
 
   if (b.a === 'therapists') {
     // Every active therapist added in Admin. Read with the server key so the list never depends on RLS set-up.
-    const { data, error } = await db().from('therapists').select('id, name, credentials, bio, slots, active').order('name');
+    // `*` so the list still loads before the date columns are added in Supabase.
+    const { data, error } = await db().from('therapists').select('*').order('name');
     if (error) throw new HttpError(500, `Couldn’t load the psychologists: ${error.message}`);
     const rows = data || [];
     // `active` is "Taking bookings" in Admin. A null counts as on, like a new therapist.
     const on = rows.filter((t) => t.active !== false);
-    return { therapists: on.map(({ active: _a, ...t }) => ({ ...t, slots: Array.isArray(t.slots) ? t.slots : [] })), off: rows.length - on.length };
+    const list = (v: unknown) => (Array.isArray(v) ? v : []);
+    return {
+      therapists: on.map((t) => ({ id: t.id, name: t.name, credentials: t.credentials, bio: t.bio, slots: list(t.slots), dates: list(t.dates), days_off: list(t.days_off) })),
+      off: rows.length - on.length,
+    };
   }
 
   if (b.a === 'order') {

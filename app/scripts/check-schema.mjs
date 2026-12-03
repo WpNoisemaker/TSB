@@ -33,6 +33,15 @@ const after = (await db.query(`select sum(amount)::int s from coins where owner=
 if (before - after !== 20) throw new Error('episode charge wrong: ' + (before - after));
 // Therapy: time bank enforced.
 await db.exec(`insert into profiles (id, name, is_therapist) select '${v}', 'x', true where false; insert into therapists (id, name) values ('${v}', 'Dr Ada')`);
-try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`); throw new Error('bank not enforced'); } catch (e) { if (!/therapy time/.test(e.message)) throw e; }
-await db.exec(`update profiles set therapy_minutes = 120 where id = '${u}'; insert into therapy_sessions (therapist, starts_at) values ('${v}', now() + interval '2 days')`);
+// Availability: a weekly time, a one-off dated time, and a day off that blocks the weekly time.
+const lagos = (days) => { const d = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10); return { d, dow: new Date(d + 'T12:00:00Z').getUTCDay() || 7 }; };
+const w = lagos(3), o = lagos(4), off = lagos(10);
+await db.exec(`update therapists set slots = '[{"day": ${w.dow}, "start": "18:00"}, {"day": ${off.dow}, "start": "09:00"}]', dates = '[{"date": "${o.d}", "start": "14:30"}]', days_off = '["${off.d}"]' where id = '${v}'`);
+const at = (d, hm) => `'${d}T${hm}:00+01:00'`;
+try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', ${at(w.d, '18:00')})`); throw new Error('bank not enforced'); } catch (e) { if (!/therapy time/.test(e.message)) throw e; }
+await db.exec(`update profiles set therapy_minutes = 600 where id = '${u}'; insert into therapy_sessions (therapist, starts_at) values ('${v}', ${at(w.d, '18:00')})`);
+await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', ${at(o.d, '14:30')})`);
+for (const [d, hm, why] of [[w.d, '19:00', 'not a weekly time'], [o.d, '15:00', 'not the dated time'], [off.d, '09:00', 'day off']]) {
+  try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', ${at(d, hm)})`); throw new Error('availability not enforced: ' + why); } catch (e) { if (!/isn’t open/.test(e.message)) throw e; }
+}
 console.log('schema ok');

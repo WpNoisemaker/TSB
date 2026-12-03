@@ -191,6 +191,7 @@ The easiest way is **Admin → Content** and **Admin → Therapy**. You can stil
 - **Lessons, stories, roles and partner messages** go in the `content` table. `app/README.md` explains each field.
 - **Story episodes** go in the `episodes` table.
 - **Therapists** go in the `therapists` table. Set `is_therapist` on their profile.
+- **Therapist times** are set in **Admin → Therapy**: weekly times, one-off times on specific dates, and days off (Lagos time). Members can only book a time the therapist offers.
 - **Monthly therapy time** is `profiles.therapy_minutes`. For example, `120` is 2 hours.
 
 News and The Corner still come from WordPress posts.
