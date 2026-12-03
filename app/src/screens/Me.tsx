@@ -66,6 +66,7 @@ function Hub() {
       <nav className="list" style={{ marginTop: 16 }}>
         {([
           ['/private', 'lock', 'Private space', 'Mood, journal and therapy. Kept apart from everything else'],
+          ['/therapy', 'heart', 'Therapy', 'Book a private session with a licensed psychologist'],
           ['/money', 'wallet', 'Money', 'Spending envelopes, savings goal, bill reminders'],
           ['/me/email', 'mail', 'Email', me.tier === 'premium' ? (me.mailbox ? me.mailbox.address : 'Connect your own mailbox') : `${me.email_handle}@tsbcard.ng`],
           ['/me/meetings', 'cal', 'Booking page', 'Hours, lengths, Meet and Zoom links'],

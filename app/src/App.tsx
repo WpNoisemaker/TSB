@@ -84,6 +84,7 @@ export default function App() {
               <Route path="/focus" element={<Plan />} />
               <Route path="/private/*" element={<Private />} />
               <Route path="/money" element={<Private />} />
+              <Route path="/therapy" element={<Private />} />
               <Route path="/card/*" element={<Card />} />
               <Route path="/discover/*" element={<Discover />} />
               <Route path="/community/*" element={<Discover />} />

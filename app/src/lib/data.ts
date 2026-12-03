@@ -160,7 +160,7 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
     demoSignIn();
     return { email: 'bello.habeeb@gmail.com', token_hash: 'demo', first: true };
   }
-  if (path === 'me' && b.a === 'therapists') return { therapists: demoStore.therapists.filter((t) => t.active !== false) };
+  if (path === 'me' && b.a === 'therapists') return { therapists: demoStore.therapists.filter((t) => t.active !== false), off: demoStore.therapists.filter((t) => t.active === false).length };
   if (path === 'me' && b.a === 'order') return { url: `${WP_URL}/order/?demo=1`, order: 'demo' };
   if (path === 'coins?a=bundles') return { on: false, bundles: [{ id: 'b1', coins: 200, naira: 1000 }, { id: 'b2', coins: 1100, naira: 5000, popular: true }, { id: 'b3', coins: 2400, naira: 10000 }, { id: 'b4', coins: 5000, naira: 20000 }] };
   if (path.startsWith('coins')) throw new Error('Demo: payment opens Paystack once the app is live.');

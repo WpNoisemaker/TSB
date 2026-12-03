@@ -457,7 +457,7 @@ function Therapy({ toast }: Toast) {
         <div className="list">
           {data.therapists.map((t: Row) => (
             <button key={t.id} onClick={() => setEdit({ ...t })}>
-              <span className="list__main"><span className="list__t">{t.name}{!t.active && <span className="adm__tag">Off</span>}</span><span className="list__s">{t.credentials} · {(t.slots || []).map((s: Row) => `${DAYS[s.day]} ${s.start}`).join(', ') || 'No times yet'}</span></span>
+              <span className="list__main"><span className="list__t">{t.name}{!t.active && <span className="adm__tag">Off</span>}</span><span className="list__s">{t.credentials} · {(t.slots || []).map((s: Row) => `${DAYS[s.day]} ${s.start}`).join(', ') || 'No times yet'}</span><span className="list__s">{t.active === false ? 'Hidden in the app: turn on Taking bookings' : (t.slots || []).length ? 'Shown in the app under Me → Therapy' : 'Shown in the app, but members can’t book until you add times'}</span></span>
               <Icon n="chev" s={16} />
             </button>
           ))}
