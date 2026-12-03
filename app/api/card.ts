@@ -43,7 +43,7 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
 
   if (req.method === 'GET' && !a) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src https: data:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'");
     if (!l) return void res.status(404).send(notFound(env.wpUrl));
     if (!l.card.first_opened_at) {
       await db().from('cards').update({ first_opened_at: new Date().toISOString() }).eq('id', l.card.id).is('first_opened_at', null);

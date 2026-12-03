@@ -19,7 +19,7 @@ create table if not exists profiles (
   meet_link text not null default '',
   zoom_link text not null default '',
   hours jsonb not null default '{"days":[1,2,3,4,5],"start":"09:00","end":"17:00","lengths":[15,30],"platforms":["meet","zoom"]}',
-  brand jsonb,                         -- Premium page colours: {bg, fg, accent, font}
+  brand jsonb,                         -- Premium page brand: {bg (primary), fg (text on primary), accent, page (background), font (one of FONTS in server/page.ts)}
   pseudonym text not null default '',
   notify jsonb not null default '{"visits":"daily","emails":true,"meetings":true,"briefing":true}',
   last_claim date,

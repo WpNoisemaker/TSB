@@ -1,5 +1,33 @@
 // The card page people see when they scan a card. Server-rendered, no cookies, no third-party scripts.
-import { esc } from './lib.js';
+// Pure (no Node or database imports): the app also renders it, in preview mode, for the live phone preview on Card → Your page.
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export type Brand = { bg?: string; fg?: string; accent?: string; page?: string; font?: string };
+
+/** Fonts a Premium cardholder can pick for their page. All on Google Fonts with 400, 600 and 700. */
+export const FONTS: { name: string; stack: string }[] = [
+  { name: 'Inter', stack: 'sans-serif' },
+  { name: 'Manrope', stack: 'sans-serif' },
+  { name: 'DM Sans', stack: 'sans-serif' },
+  { name: 'Space Grotesk', stack: 'sans-serif' },
+  { name: 'Montserrat', stack: 'sans-serif' },
+  { name: 'Sora', stack: 'sans-serif' },
+  { name: 'Playfair Display', stack: 'serif' },
+  { name: 'Lora', stack: 'serif' },
+];
+export const fontHref = (names: string[], text?: string) =>
+  `https://fonts.googleapis.com/css2?${names.map((n) => `family=${n.replace(/ /g, '+')}:wght@400;600;700`).join('&')}&display=swap${text ? `&text=${encodeURIComponent(text)}` : ''}`;
+
+export const BRAND_DEFAULT = { bg: '#0D0E11', accent: '#D8B76A', page: '#FFFFFF' };
+export const hex = (s?: string) => (s && /^#[0-9a-f]{6}$/i.test(s) ? s.toUpperCase() : '');
+/** Black or white, whichever reads better on this colour. */
+export function onColour(h: string) {
+  const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  return L > 0.179 ? '#111111' : '#FFFFFF';
+}
 
 export type PageContent = {
   bio?: string;
@@ -13,7 +41,7 @@ export type PageContent = {
 
 export type Owner = {
   name: string; title: string; org: string; city: string; tier: 'pro' | 'premium';
-  brand?: { bg?: string; fg?: string; accent?: string; font?: string } | null;
+  brand?: Brand | null;
   hours?: { lengths?: number[]; platforms?: string[] } | null;
 };
 
@@ -29,11 +57,19 @@ const ICON: Record<string, string> = {
 };
 const icon = (k: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-export function renderPage(o: Owner, c: PageContent, token: string, siteUrl: string) {
+/** preview: the app's live preview. Nothing is sent or counted, and links don't leave the page. */
+export function renderPage(o: Owner, c: PageContent, token: string, siteUrl: string, opts: { preview?: boolean; scroll?: number } = {}) {
+  const P = !!opts.preview;
   const show = { about: true, services: true, portfolio: true, achievements: true, email: true, book: true, whatsapp: true, call: true, linkedin: true, website: true, ...(c.show || {}) };
   const premium = o.tier === 'premium';
   const b = premium && o.brand ? o.brand : null;
-  const vars = b ? `--bg:${esc(b.bg || '#0D0E11')};--fg:${esc(b.fg || '#fff')};--acc:${esc(b.accent || '#D8B76A')};${b.font ? `--head:${esc(b.font)};` : ''}` : '';
+  // Premium brand: primary (header and buttons), accent, page background and one font. Only known values reach the CSS.
+  const bg = hex(b?.bg) || BRAND_DEFAULT.bg, acc = hex(b?.accent) || BRAND_DEFAULT.accent, pg = hex(b?.page);
+  const font = b ? FONTS.find((f) => f.name === b.font) : undefined;
+  const ink = pg ? onColour(pg) : '';
+  const vars = b ? `--bg:${bg};--fg:${hex(b.fg) || onColour(bg)};--acc:${acc};--save:${acc};--savefg:${onColour(acc)};`
+    + (pg ? `--page:${pg};--ink:${ink};--sub:color-mix(in srgb,${ink} 62%,${pg});--sub2:color-mix(in srgb,${ink} 72%,${pg});--line:color-mix(in srgb,${ink} 14%,transparent);--line2:color-mix(in srgb,${ink} 9%,transparent);--panel:color-mix(in srgb,${ink} 5%,${pg});--field:${pg};` : '')
+    + (font ? `--head:'${font.name}',${font.stack};--body:'${font.name}',${font.stack};` : '') : '';
   const role = [o.title, o.org, o.city].filter(Boolean).map(esc).join(' · ');
   const lengths = (o.hours?.lengths?.length ? o.hours.lengths : [15, 30]).filter((n) => n > 0);
   const platforms = o.hours?.platforms?.length ? o.hours.platforms : ['meet', 'zoom'];
@@ -49,12 +85,13 @@ export function renderPage(o: Owner, c: PageContent, token: string, siteUrl: str
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="${b ? esc(b.bg || '#0D0E11') : '#0D0E11'}">
+<meta name="theme-color" content="${b ? bg : '#0D0E11'}">
 <title>${esc(o.name)}</title>
+${font ? `<link rel="stylesheet" href="${fontHref([font.name])}">` : ''}
 <style>
-:root{--bg:#0D0E11;--fg:#fff;--acc:#D8B76A;--head:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;${vars}}
+:root{--bg:#0D0E11;--fg:#fff;--acc:#D8B76A;--save:var(--fg);--savefg:var(--bg);--page:#fff;--ink:#111;--sub:#6B6E73;--sub2:#55585E;--line:rgba(17,17,17,.12);--line2:rgba(17,17,17,.08);--panel:#F6F6F3;--field:#fff;--head:'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;${vars}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#fff;color:#111;font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
 a{color:inherit}button,input,textarea{font:inherit;color:inherit}
 .top{background:var(--bg);color:var(--fg);padding:max(28px,env(safe-area-inset-top)) 20px 28px}
 .in{max-width:520px;margin:0 auto}
@@ -64,32 +101,33 @@ a{color:inherit}button,input,textarea{font:inherit;color:inherit}
 h1{margin:0;font:700 28px/1.05 var(--head);letter-spacing:-.035em}
 .role{margin:14px 0 22px;font-size:14px;opacity:.75}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 14px;border:1.5px solid currentColor;background:none;font-weight:600;font-size:15px;text-decoration:none;cursor:pointer;width:100%}
-.btn--fill{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn--fill{background:var(--save);color:var(--savefg);border-color:var(--save)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .more{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 main{padding:8px 20px 40px}
-section{padding:22px 0;border-bottom:1px solid rgba(17,17,17,.12)}
+section{padding:22px 0;border-bottom:1px solid var(--line)}
 section:last-child{border:0}
-.k{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6B6E73}
+.k{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--sub)}
+section .k::before{content:'';display:inline-block;width:6px;height:6px;margin:0 8px 1px 0;background:var(--acc)}
 p{margin:0}ul{margin:0;padding:0;list-style:none}
-li{padding:10px 0;border-top:1px solid rgba(17,17,17,.08)}li:first-child{border:0;padding-top:0}
+li{padding:10px 0;border-top:1px solid var(--line2)}li:first-child{border:0;padding-top:0}
 .pf a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;font-weight:600}
-.panel{background:#F6F6F3;padding:18px;margin:16px 0 0}
+.panel{background:var(--panel);padding:18px;margin:16px 0 0}
 .panel h2{margin:0 0 4px;font:700 20px/1.1 var(--head);letter-spacing:-.03em}
-.panel .s{font-size:14px;color:#55585E;margin-bottom:14px}
-label{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#55585E;margin:12px 0 6px}
-input,textarea{width:100%;border:1px solid rgba(17,17,17,.2);background:#fff;padding:12px;min-height:46px;border-radius:0}
+.panel .s{font-size:14px;color:var(--sub2);margin-bottom:14px}
+label{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sub2);margin:12px 0 6px}
+input,textarea{width:100%;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);background:var(--field);padding:12px;min-height:46px;border-radius:0}
 textarea{min-height:110px;resize:vertical}
-.go{margin-top:14px;background:#111;color:#fff;border-color:#111}
+.go{margin-top:14px;background:var(--bg);color:var(--fg);border-color:var(--bg)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{min-height:40px;padding:8px 12px;border:1px solid rgba(17,17,17,.25);background:#fff;cursor:pointer;font-size:14px;font-weight:600}
-.chip[aria-pressed=true]{background:#111;color:#fff;border-color:#111}
+.chip{min-height:40px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);background:var(--field);cursor:pointer;font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--bg);color:var(--fg);border-color:var(--bg)}
 .chip:disabled{opacity:.35;text-decoration:line-through;cursor:default}
 .ok{font-weight:600}.err{color:#a3261b;font-size:14px;margin-top:10px}
 .hp{position:absolute;left:-9999px}
-.check{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:#111;font-weight:400}
+.check{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);font-weight:400}
 .check input{width:20px;min-height:20px;margin-top:2px}
-footer{padding:24px 20px 40px;text-align:center;font-size:13px;color:#6B6E73}
+footer{padding:24px 20px 40px;text-align:center;font-size:13px;color:var(--sub)}
 footer a{text-decoration:underline}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -97,7 +135,7 @@ footer a{text-decoration:underline}
 <header class="top"><div class="in">
 <div class="who">${c.photo ? `<img class="ph" src="${esc(c.photo)}" alt="" width="64" height="64">` : ''}<div><p class="eb">${premium ? (b ? esc(o.org || 'Premium') : 'TSB Premium cardholder') : 'TSB Pro cardholder'}</p><h1>${esc(o.name)}</h1></div></div>
 <p class="role">${role}</p>
-<a class="btn btn--fill" href="${base}&a=vcard" id="save">${icon('save')}Save contact</a>
+<a class="btn btn--fill" href="${P ? '#' : `${base}&a=vcard`}" id="save">${icon('save')}Save contact</a>
 <div class="two">${show.email ? `<button class="btn" data-open="email">${icon('mail')}Email</button>` : ''}${show.book ? `<button class="btn" data-open="book">${icon('cal')}Book a meeting</button>` : ''}</div>
 ${extra ? `<div class="more">${extra}</div>` : ''}
 </div></header>
@@ -138,15 +176,18 @@ ${show.achievements && c.achievements?.length ? `<section><p class="k">Achieveme
 </main>
 <footer>This page opens from ${esc(first(o.name))}’s TSB Card. <a href="${esc(siteUrl)}/?utm_source=card">Get your own card →</a></footer>
 <script>
-(()=>{const B=${JSON.stringify(base)},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+(()=>{const B=${JSON.stringify(base)},P=${P},$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+if(P){addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a');if(a){e.preventDefault();if(a.id==='save')open('saved')}},true);
+ scrollTo(0,${Math.max(0, Math.round(opts.scroll || 0))});addEventListener('load',()=>scrollTo(0,${Math.max(0, Math.round(opts.scroll || 0))}));let t;addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(()=>parent.postMessage({tsbScroll:scrollY},'*'),60)},{passive:true});}
 const open=id=>{$$('.panel').forEach(p=>p.hidden=p.id!==id);const el=$('#'+id);el.hidden=false;el.scrollIntoView({behavior:'smooth',block:'start'});if(id==='book')slots();};
 $$('[data-open]').forEach(b=>b.onclick=()=>open(b.dataset.open));
 $$('[data-close]').forEach(b=>b.onclick=()=>b.closest('.panel').hidden=true);
-$('#save').addEventListener('click',()=>setTimeout(()=>open('saved'),600));
-$$('[data-ev]').forEach(a=>a.addEventListener('click',()=>navigator.sendBeacon&&navigator.sendBeacon(B+'&a=ev&ev='+a.dataset.ev)));
+if(!P)$('#save').addEventListener('click',()=>setTimeout(()=>open('saved'),600));
+if(!P)$$('[data-ev]').forEach(a=>a.addEventListener('click',()=>navigator.sendBeacon&&navigator.sendBeacon(B+'&a=ev&ev='+a.dataset.ev)));
 const done=(t,s)=>{$$('.panel').forEach(p=>p.hidden=true);$('#done [data-t]').textContent=t;$('#done [data-s]').textContent=s;$('#done').hidden=false;$('#done').scrollIntoView({behavior:'smooth'});};
 const post=async(a,f,extra)=>{const err=f.querySelector('.err'),btn=f.querySelector('.go');err.hidden=true;btn.disabled=true;
  const body=Object.fromEntries(new FormData(f));Object.assign(body,extra||{});
+ if(P){await new Promise(r=>setTimeout(r,250));btn.disabled=false;return{ok:true,when:'The time you picked'}}
  try{const r=await fetch(B+'&a='+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Please try again.');return d;}
  catch(e){err.textContent=e.message;err.hidden=false;throw e}finally{btn.disabled=false}};
 $('#details').onsubmit=async e=>{e.preventDefault();await post('details',e.target);done('Sent.','Only ${esc(first(o.name))} sees your details. Nothing else is done with them.');};
@@ -155,7 +196,7 @@ const pick=k=>$('[data-pick='+k+'] [aria-pressed=true]')?.dataset.v;
 $$('[data-pick] .chip').forEach(c=>c.onclick=()=>{c.parentNode.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));if(c.parentNode.dataset.pick==='minutes')slots();});
 let at='';
 async function slots(){const box=$('#slots');box.innerHTML='<span class="s">Loading free times…</span>';at='';
- try{const r=await fetch(B+'&a=slots&minutes='+pick('minutes'));const d=await r.json();box.innerHTML='';
+ try{const d=P?{days:[{label:'Your next working day (sample times)',slots:['09:00','09:30','10:00','10:30','11:00','14:00'].map((time,i)=>({time,at:time,free:i!==2}))}]}:await (await fetch(B+'&a=slots&minutes='+pick('minutes'))).json();box.innerHTML='';
  if(!d.days||!d.days.length){box.innerHTML='<span class="s">No free times this week. Try email instead.</span>';return}
  d.days.forEach(day=>{const h=document.createElement('p');h.className='k';h.style.cssText='width:100%;margin:10px 0 0';h.textContent=day.label;box.append(h);
   day.slots.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=s.time;b.disabled=!s.free;b.setAttribute('aria-pressed','false');

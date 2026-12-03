@@ -1,11 +1,13 @@
 // E1–E5, F1–F3: the card twin, your page, insights, order more, upgrade, orders and cases.
 import { useEffect, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { catalog, db, server, sb, DEMO, WHATSAPP } from '../lib/data';
+import { catalog, db, server, sb, DEMO, WHATSAPP, WP_URL } from '../lib/data';
 import type { Catalog, Pack, PageContent, PageEvent } from '../lib/types';
 import { ago, naira, firstName, weekday, dayMonth } from '../lib/format';
 import { openExternal } from '../lib/platform';
 import { CardTwin, CardFace } from '../ui/CardTwin';
+import { PhonePreview, FullPreview } from '../ui/PagePreview';
+import { FONTS, fontHref, hex, onColour, BRAND_DEFAULT, type Brand, type Owner } from '../../server/page';
 import { Bar, Check, CountUp, Empty, ErrorNote, Field, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
 
 export default function Card() {
@@ -79,17 +81,27 @@ const SECTIONS: [string, string, string][] = [
   ['email', 'Email form', 'Arrives in your inbox and here'], ['book', 'Book a meeting', 'Google Meet or Zoom, your hours'],
 ];
 
-/** E2: what the card opens. Saved here, live on every card at once. */
+/** E2: what the card opens. Saved here, live on every card at once. A live phone preview sits beside it (Preview tab on phones). */
 function PageEditor() {
-  const { me, toast } = useApp();
+  const { me, toast, refreshMe } = useApp();
   const { data, error, reload } = useLoad(() => db.one<{ content: PageContent }>('pages', { owner: me.id }));
   const [c, setC] = useState<PageContent | null>(null);
+  const [brand, setBrand] = useState<Brand | null>(() => (me.brand ? { ...me.brand } : null));
+  const [view, setView] = useState<'edit' | 'preview'>('edit');
+  const [full, setFull] = useState(false);
   const { busy, run } = useAction();
+  const premium = me.tier === 'premium';
   useEffect(() => { if (data) setC({ ...{ bio: '', services: [], portfolio: [], achievements: [], links: {}, show: {} }, ...(data.content as Partial<PageContent>) } as PageContent); }, [data]);
   if (!c) return <><Bar title="Your page" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</>;
   const on = (k: string) => c.show[k] !== false;
   const set = (p: Partial<PageContent>) => setC({ ...c, ...p });
-  const save = () => run(async () => { await db.upsert('pages', { owner: me.id, content: c, updated_at: new Date().toISOString() }); toast('Saved. Every card opens the new page.'); });
+  const brandChanged = JSON.stringify(brand) !== JSON.stringify(me.brand ?? null);
+  const save = () => run(async () => {
+    await db.upsert('pages', { owner: me.id, content: c, updated_at: new Date().toISOString() });
+    if (premium && brandChanged) { await db.update('profiles', { id: me.id }, { brand: brand && { ...brand, fg: onColour(hex(brand.bg) || BRAND_DEFAULT.bg) } }); await refreshMe(); }
+    toast('Saved. Every card opens the new page.');
+  });
+  const owner: Owner = { name: me.name, title: me.title, org: me.org, city: me.city, tier: me.tier, hours: me.hours, brand: premium ? brand : null };
   const list = (k: 'services' | 'achievements', label: string) => (
     <Field label={label} hint="One per line.">
       <textarea className="input" style={{ minHeight: 90 }} value={c[k].join('\n')} onChange={(e) => set({ [k]: e.target.value.split('\n') } as Partial<PageContent>)} onBlur={() => set({ [k]: c[k].map((s) => s.trim()).filter(Boolean) } as Partial<PageContent>)} />
@@ -103,54 +115,129 @@ function PageEditor() {
     if (e) return toast('The photo didn’t upload. Try a smaller one.');
     set({ photo: sb.storage.from('photos').getPublicUrl(path).data.publicUrl });
   };
+  const head = premium && brand ? hex(brand.bg) || BRAND_DEFAULT.bg : '';
   return (
-    <div className="screen">
+    <div className="screen pe" data-view={view}>
       <Bar title="Your page" right={<button className="bar__btn bar__btn--txt" onClick={save} disabled={busy}>{busy ? 'Saving' : 'Save'}</button>} />
-      <div className="tile tile--dark bk" style={{ display: 'flex', gap: 14, alignItems: 'center', ...(me.tier === 'premium' && me.brand?.bg ? { background: me.brand.bg, color: me.brand.fg } : {}) }}>
-        <label style={{ width: 72, height: 72, flex: 'none', cursor: 'pointer', background: c.photo ? `center/cover url(${c.photo})` : 'rgba(255,255,255,.12)', filter: 'grayscale(1)', display: 'grid', placeItems: 'center' }}>
-          {!c.photo && <Icon n="plus" />}<input type="file" accept="image/*" className="sr" onChange={(e) => upload(e.target.files?.[0])} /><span className="sr">Change photo</span>
-        </label>
-        <div style={{ minWidth: 0 }}>
-          <p className="k">TSB {me.tier === 'premium' ? 'Premium' : 'Pro'} cardholder</p>
-          <p className="h3" style={{ marginTop: 2 }}>{me.name}</p>
-          <p className="tiny" style={{ color: 'inherit', opacity: .7, textTransform: 'uppercase', letterSpacing: '.08em' }}>{[me.title, me.org].filter(Boolean).join(' · ')}</p>
-        </div>
-      </div>
-      <p className="tiny" style={{ marginTop: 8 }}>Name and title come from Me → Profile. Save contact, Email and Book sit at the top of your page.</p>
-
-      <section className="sec">
-        <div className="sec__h"><span className="k">Live on your page · opens from your cards</span></div>
-        {SECTIONS.map(([k, t, s]) => (
-          <div className="pill-row" key={k}>
-            <span className="list__main"><span className="list__t">{t}</span><span className="list__s">{s}</span></span>
-            <Switch on={on(k)} onChange={(v) => set({ show: { ...c.show, [k]: v } })} label={t} />
+      <div className="pe__tabs"><Seg value={view} onChange={setView} options={[['edit', 'Edit'], ['preview', 'Preview']]} /></div>
+      <div className="pe__grid">
+        <div className="pe__edit">
+          <div className="tile tile--dark bk" style={{ display: 'flex', gap: 14, alignItems: 'center', ...(head ? { background: head, borderColor: head, color: onColour(head) } : {}) }}>
+            <label style={{ width: 72, height: 72, flex: 'none', cursor: 'pointer', background: c.photo ? `center/cover url(${c.photo})` : 'rgba(255,255,255,.12)', filter: 'grayscale(1)', display: 'grid', placeItems: 'center' }}>
+              {!c.photo && <Icon n="plus" />}<input type="file" accept="image/*" className="sr" onChange={(e) => upload(e.target.files?.[0])} /><span className="sr">Change photo</span>
+            </label>
+            <div style={{ minWidth: 0 }}>
+              <p className="k" style={{ color: 'inherit', opacity: .65 }}>TSB {premium ? 'Premium' : 'Pro'} cardholder</p>
+              <p className="h3" style={{ marginTop: 2 }}>{me.name}</p>
+              <p className="tiny" style={{ color: 'inherit', opacity: .7, textTransform: 'uppercase', letterSpacing: '.08em' }}>{[me.title, me.org].filter(Boolean).join(' · ')}</p>
+            </div>
           </div>
-        ))}
-      </section>
+          <p className="tiny" style={{ marginTop: 8 }}>Name and title come from Me → Profile. Save contact, Email and Book sit at the top of your page.</p>
 
-      <section className="sec">
-        <div className="sec__h"><span className="k">What it says</span></div>
-        <div style={{ marginTop: 12 }}>
-          <Field label="About"><textarea className="input" value={c.bio} onChange={(e) => set({ bio: e.target.value })} placeholder="I help businesses…" /></Field>
-          {list('services', 'Services')}
-          {list('achievements', 'Achievements')}
-          <Field label="Portfolio" hint="One per line: title, then a link. e.g. The Shina Bello | https://…">
-            <textarea className="input" style={{ minHeight: 90 }} value={c.portfolio.map((p) => (p.url ? `${p.title} | ${p.url}` : p.title)).join('\n')}
-              onChange={(e) => set({ portfolio: e.target.value.split('\n').map((l) => { const [title, url = ''] = l.split('|'); return { title: title.trim(), url: url.trim() }; }) })} />
-          </Field>
+          <section className="sec">
+            <div className="sec__h"><span className="k">Live on your page · opens from your cards</span></div>
+            {SECTIONS.map(([k, t, s]) => (
+              <div className="pill-row" key={k}>
+                <span className="list__main"><span className="list__t">{t}</span><span className="list__s">{s}</span></span>
+                <Switch on={on(k)} onChange={(v) => set({ show: { ...c.show, [k]: v } })} label={t} />
+              </div>
+            ))}
+          </section>
+
+          <section className="sec">
+            <div className="sec__h"><span className="k">What it says</span></div>
+            <div style={{ marginTop: 12 }}>
+              <Field label="About"><textarea className="input" value={c.bio} onChange={(e) => set({ bio: e.target.value })} placeholder="I help businesses…" /></Field>
+              {list('services', 'Services')}
+              {list('achievements', 'Achievements')}
+              <Field label="Portfolio" hint="One per line: title, then a link. e.g. The Shina Bello | https://…">
+                <textarea className="input" style={{ minHeight: 90 }} value={c.portfolio.map((p) => (p.url ? `${p.title} | ${p.url}` : p.title)).join('\n')}
+                  onChange={(e) => set({ portfolio: e.target.value.split('\n').map((l) => { const [title, url = ''] = l.split('|'); return { title: title.trim(), url: url.trim() }; }) })} />
+              </Field>
+            </div>
+          </section>
+
+          <section className="sec">
+            <div className="sec__h"><span className="k">Buttons</span></div>
+            <div style={{ marginTop: 12 }}>
+              {([['whatsapp', 'WhatsApp number', 'tel'], ['phone', 'Phone for Call', 'tel'], ['linkedin', 'LinkedIn link', 'url'], ['website', 'Website', 'url']] as const).map(([k, l, t]) => (
+                <Field key={k} label={l}><input className="input" type={t} value={c.links[k] || ''} onChange={(e) => set({ links: { ...c.links, [k]: e.target.value } })} /></Field>
+              ))}
+            </div>
+          </section>
+
+          <BrandEditor premium={premium} brand={brand} onChange={setBrand} />
+
+          <button className="btn btn--fill btn--block" style={{ marginTop: 24 }} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save your page'}</button>
+          <p className="tiny" style={{ marginTop: 10 }}>Your page has no public address. People reach it only by scanning one of your cards. The preview is only for you.</p>
         </div>
-      </section>
 
-      <section className="sec">
-        <div className="sec__h"><span className="k">Buttons</span></div>
-        <div style={{ marginTop: 12 }}>
-          {([['whatsapp', 'WhatsApp number', 'tel'], ['phone', 'Phone for Call', 'tel'], ['linkedin', 'LinkedIn link', 'url'], ['website', 'Website', 'url']] as const).map(([k, l, t]) => (
-            <Field key={k} label={l}><input className="input" type={t} value={c.links[k] || ''} onChange={(e) => set({ links: { ...c.links, [k]: e.target.value } })} /></Field>
+        <aside className="pe__preview">
+          <span className="k">Live preview</span>
+          <PhonePreview owner={owner} content={c} siteUrl={WP_URL} onFull={() => setFull(true)} />
+          <p className="tiny" style={{ marginTop: 10, textAlign: 'center' }}>What people see when they scan your card. It updates as you type; nothing you tap here is sent or counted. Save to put it live.</p>
+        </aside>
+      </div>
+      {full && <FullPreview owner={owner} content={c} siteUrl={WP_URL} onClose={() => setFull(false)} />}
+    </div>
+  );
+}
+
+const COLOURS: [keyof typeof BRAND_DEFAULT, string, string][] = [
+  ['bg', 'Primary', 'Top of the page and its buttons'],
+  ['accent', 'Accent', 'Save contact button and highlights'],
+  ['page', 'Background', 'Behind your story and services'],
+];
+
+/** Premium: their own colours and font on the scan page. Pro sees it locked. */
+function BrandEditor({ premium, brand, onChange }: { premium: boolean; brand: Brand | null; onChange: (b: Brand | null) => void }) {
+  const cur = { ...BRAND_DEFAULT, font: '', ...(brand || {}) };
+  const put = (p: Partial<Brand>) => onChange({ bg: cur.bg, accent: cur.accent, page: cur.page, font: cur.font, ...p });
+  useEffect(() => {
+    // The font names, each in its own font: a few kilobytes from Google Fonts, only on this screen.
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = fontHref(FONTS.map((f) => f.name), [...new Set(FONTS.map((f) => f.name).join('') + 'TSB default')].join(''));
+    document.head.append(l);
+    return () => l.remove();
+  }, []);
+  return (
+    <section className="sec brand">
+      <div className="sec__h"><span className="k">Your brand · Premium</span>{premium && brand && <button type="button" onClick={() => onChange(null)}>Use TSB black and gold</button>}</div>
+      {!premium && (
+        <div className="brand__lock">
+          <Icon n="lock" s={18} />
+          <span className="small" style={{ color: 'rgba(255,255,255,.75)' }}>Premium cardholders put their own colours and font on their page.</span>
+          <Link to="/card/upgrade">Go Premium</Link>
+        </div>
+      )}
+      <fieldset disabled={!premium}>
+        {COLOURS.map(([k, label, hint]) => <ColourRow key={k} label={label} hint={hint} value={hex(cur[k]) || BRAND_DEFAULT[k]} onChange={(v) => put({ [k]: v })} />)}
+        <p className="field" style={{ marginTop: 16 }}><span>Font</span></p>
+        <div className="brand__fonts" role="group" aria-label="Font">
+          <button type="button" className="chip" aria-pressed={!cur.font} onClick={() => put({ font: '' })}>TSB default<small>Clean and simple</small></button>
+          {FONTS.map((f) => (
+            <button type="button" key={f.name} className="chip" aria-pressed={cur.font === f.name} style={{ fontFamily: `'${f.name}', ${f.stack}` }} onClick={() => put({ font: f.name })}>
+              {f.name}<small>{f.stack === 'serif' ? 'Serif' : 'Sans serif'}</small>
+            </button>
           ))}
         </div>
-      </section>
-      <button className="btn btn--fill btn--block" style={{ marginTop: 24 }} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save your page'}</button>
-      <p className="tiny" style={{ marginTop: 10 }}>Your page has no public address. People reach it only by scanning one of your cards.</p>
+        <p className="tiny" style={{ marginTop: 10 }}>Text colours adjust on their own so everything stays readable. Check the preview, then save.</p>
+      </fieldset>
+    </section>
+  );
+}
+
+function ColourRow({ label, hint, value, onChange }: { label: string; hint: string; value: string; onChange: (v: string) => void }) {
+  const [txt, setTxt] = useState(value);
+  useEffect(() => setTxt(value), [value]);
+  return (
+    <div className="brand__row">
+      <span className="brand__sw" style={{ background: value }}><input type="color" value={value.toLowerCase()} onChange={(e) => onChange(e.target.value.toUpperCase())} aria-label={`${label} colour`} /></span>
+      <span className="list__main"><span className="list__t">{label}</span><span className="list__s">{hint}</span></span>
+      <input className="input brand__hex" value={txt} maxLength={7} spellCheck={false} aria-label={`${label} colour code`}
+        onChange={(e) => { const v = e.target.value.trim(); setTxt(v); const h = hex(v.startsWith('#') ? v : '#' + v); if (h) onChange(h); }}
+        onBlur={() => setTxt(value)} />
     </div>
   );
 }
@@ -259,7 +346,7 @@ function Upgrade() {
   const days = cat?.tiers.premium.delivery_days;
   const perks = [
     `${cat?.tiers.premium.pack_size ?? 25} stainless-steel cards in your brand, with a magnetic case`,
-    'Your page, branded to match',
+    'Your page in your own colours and font',
     'A Premium badge by your name in Community, even when you post anonymously',
     'Save and bookmark Community posts',
     'Business news with no ads',
