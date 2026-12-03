@@ -151,7 +151,7 @@ function tsb_card( string $tier = 'pro', array $o = array() ): string {
 		$logo = '<span class="sb__logo"><i></i><small>The</small><b>Shina<br>Bello</b></span>';
 		$tag  = '<span class="sb__tag">Think Digital, think Shina.</span>';
 		$body = $o['back']
-			? '<span class="sb__name">' . esc_html( $o['name'] ) . '</span><span class="sb__role">' . esc_html( $o['role'] ) . ' &amp; Technology Gifts Vendor</span>' . $tag . '<span class="sb__scan"><i></i>' . tsb_qr() . '<small>Scan to save my details</small></span><span class="sb__no">TSB Premium · Nº 000214</span>'
+			? '<span class="sb__name">' . esc_html( $o['name'] ) . '</span><span class="sb__role">' . esc_html( $o['role'] ) . '</span>' . $tag . '<span class="sb__scan"><i></i>' . tsb_qr() . '<small>Scan to save my details</small></span><span class="sb__no">TSB Premium · Nº 000214</span>'
 			: '<span class="sb__eyebrow">' . esc_html( $o['role'] ) . '</span><span class="sb__city">' . esc_html( $o['city'] ) . ' · Worldwide</span>' . $logo . $tag;
 		return '<div class="' . esc_attr( trim( preg_replace( '/\s+/', ' ', $cls ) ) ) . '" aria-hidden="true">' . $body . '</div>';
 	}
