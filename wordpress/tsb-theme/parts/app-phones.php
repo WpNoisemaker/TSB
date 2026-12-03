@@ -18,7 +18,7 @@ $d = tsb_email_domain();
 	<figure>
 		<div class="phone" aria-hidden="true"><div class="scr">
 			<b class="scr__t">Inbox</b>
-			<div class="scr__dark"><?php echo tsb_icon( 'mail', 13 ); // phpcs:ignore ?><span><b>bello@<?php echo esc_html( $d ); ?></b>Forwarding to Gmail · on</span></div>
+			<div class="scr__dark"><?php echo tsb_icon( 'mail', 13 ); // phpcs:ignore ?><span><b>name@<?php echo esc_html( $d ); ?></b>Forwarding to Gmail · on</span></div>
 			<div class="scr__row"><b class="scr__av">AM</b><span><b>Amara Mensah</b>Help planning our Abuja launch <em class="scr__tag">From your page</em></span></div>
 			<div class="scr__row"><b class="scr__av">KO</b><span><b>Kunle Ogunleye</b>Booked: Thu 5 Nov, 10:00 <em class="scr__tag">Meeting</em></span></div>
 			<div class="scr__row"><b class="scr__av">CN</b><span><b>Chidi Nnamdi</b>Thank you for the time at the open day</span></div>

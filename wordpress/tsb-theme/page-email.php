@@ -15,7 +15,7 @@ $d = tsb_email_domain();
 		<div>
 			<h3 class="h3">TSB Pro · @<?php echo esc_html( $d ); ?></h3>
 			<ul class="checks">
-				<li><?php echo tsb_icon( 'check', 16 ); // phpcs:ignore ?><span>Pick your name when you order, e.g. bello@<?php echo esc_html( $d ); ?>. If it’s taken we suggest the closest one.</span></li>
+				<li><?php echo tsb_icon( 'check', 16 ); // phpcs:ignore ?><span>Pick your name when you order, e.g. name@<?php echo esc_html( $d ); ?>. If it’s taken we suggest the closest one.</span></li>
 				<li><?php echo tsb_icon( 'check', 16 ); // phpcs:ignore ?><span>Incoming mail is kept in the app and forwarded to your Gmail or Yahoo.</span></li>
 				<li><?php echo tsb_icon( 'check', 16 ); // phpcs:ignore ?><span>Reply from the app and it goes out from your @<?php echo esc_html( $d ); ?> address.</span></li>
 				<li><?php echo tsb_icon( 'check', 16 ); // phpcs:ignore ?><span>Webmail is there too, for when you’re on a laptop.</span></li>
