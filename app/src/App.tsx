@@ -16,7 +16,7 @@ const Plan = lazy(() => import('./screens/Plan'));
 const Private = lazy(() => import('./screens/Private'));
 const Admin = lazy(() => import('./screens/Admin'));
 
-const TOP = ['/', '/network', '/inbox', '/meetings', '/card', '/discover', '/community', '/me'];
+const TOP = ['/', '/network', '/inbox', '/meetings', '/card', '/card/page', '/discover', '/community', '/me'];
 const isDark = (p: string) => (p.startsWith('/card') && !/^\/card\/(page|orders)/.test(p)) || p.startsWith('/me') || p.startsWith('/private') || p.startsWith('/money') || ['/approve', '/exchange', '/setup/live', '/setup/notify'].includes(p);
 
 export default function App() {
