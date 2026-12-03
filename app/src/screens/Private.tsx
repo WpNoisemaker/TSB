@@ -197,17 +197,28 @@ function Therapy({ back }: { back: () => void }) {
   );
 }
 
-/** The next two weeks of a therapist's weekly slots, minus taken ones. */
+/**
+ * Open times, in order: the next two weeks of weekly slots (skipping days off),
+ * plus one-off dated times up to 60 days ahead. Lagos time throughout.
+ */
 function useSlots(t: Therapist | null) {
   return useMemo(() => {
     if (!t) return [];
-    const out: string[] = [];
+    const at = (d: string, hm: string) => new Date(`${d}T${hm}:00+01:00`).toISOString();
+    const off = new Set(t.days_off || []);
+    const out = new Set<string>();
     for (let i = 1; i <= 14; i++) {
-      const d = new Date(Date.now() + i * 864e5).toISOString().slice(0, 10);
+      const d = new Date(Date.now() + 3600e3 + i * 864e5).toISOString().slice(0, 10);
+      if (off.has(d)) continue;
       const dow = new Date(d + 'T12:00:00Z').getUTCDay() || 7;
-      for (const s of t.slots.filter((x) => x.day === dow)) out.push(new Date(`${d}T${s.start}:00+01:00`).toISOString());
+      for (const s of t.slots.filter((x) => x.day === dow)) out.add(at(d, s.start));
     }
-    return out;
+    const soon = Date.now() + 3600e3, last = Date.now() + 60 * 864e5;
+    for (const s of t.dates || []) {
+      const iso = at(s.date, s.start), ms = Date.parse(iso);
+      if (ms > soon && ms <= last) out.add(iso);
+    }
+    return [...out].sort();
   }, [t]);
 }
 
@@ -226,7 +237,7 @@ function BookSheet({ t, left, onClose, onBooked }: { t: Therapist | null; left: 
         <div className="chips" style={{ marginTop: 8, flexWrap: 'wrap', overflow: 'visible', margin: '8px 0 0', padding: 0 }}>
           {slots.map((s) => <button key={s} className="chip" aria-pressed={s === at} onClick={() => setAt(s)}>{weekday(s)} {dayMonth(s)} · {time(s)}</button>)}
         </div>
-        {!slots.length && <p className="small" style={{ marginTop: 8 }}>No open times in the next two weeks yet. Check back soon.</p>}
+        {!slots.length && <p className="small" style={{ marginTop: 8 }}>No open times coming up yet. Check back soon.</p>}
         {t.id === me.id && <p className="small" style={{ marginTop: 8 }}>This is you. Members see your listing like this; you can’t book yourself.</p>}
         <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={!at || busy || left < 50 || t.id === me.id} onClick={() => run(async () => { await db.insert('therapy_sessions', { therapist: t.id, starts_at: at, minutes: 50, status: 'booked', client: me.id }); toast('Booked. The chat opens 5 minutes before.'); onBooked(); })}>{!me.therapy_minutes ? 'Ask TSB to add therapy time' : left < 50 ? 'Not enough time left this month' : 'Book 50 minutes'}</button>
         {err && <p className="err">{err}</p>}

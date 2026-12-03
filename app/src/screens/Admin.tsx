@@ -25,6 +25,19 @@ const ROLE_HELP: Record<string, string> = {
 const PACK_STATUSES = ['ordered', 'proof', 'approved', 'printing', 'shipped', 'delivered', 'active', 'cancelled'];
 const KINDS: [string, string][] = [['lesson', 'Lesson'], ['story', 'Story'], ['role', 'Role'], ['ad', 'Sponsored']];
 const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** 'YYYY-MM-DD' as 'Fri 12 Dec'. */
+const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+const lagosDay = (plus = 0) => new Date(Date.now() + 3600e3 + plus * 864e5).toISOString().slice(0, 10);
+/** What a therapist offers, in one line for the list. */
+const availability = (t: Row) => {
+  const today = lagosDay();
+  const weekly = (t.slots || []).map((s: Row) => `${DAYS[s.day]} ${s.start}`).join(', ');
+  const dated = (t.dates || []).filter((s: Row) => s.date >= today).length;
+  const off = (t.days_off || []).filter((d: string) => d >= today).length;
+  const bits = [weekly, dated && `${dated} dated time${dated > 1 ? 's' : ''}`, off && `${off} day${off > 1 ? 's' : ''} off`].filter(Boolean);
+  return bits.join(' · ') || 'No times yet';
+};
+const hasTimes = (t: Row) => (t.slots || []).length > 0 || (t.dates || []).some((s: Row) => s.date >= lagosDay());
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function Admin() {
@@ -450,14 +463,14 @@ function Therapy({ toast }: Toast) {
   const [edit, setEdit] = useState<Row | null>(null);
   return (
     <>
-      <Head title="Therapy" sub="Therapists, their weekly times, and booked sessions." right={<button className="btn btn--sm btn--fill" onClick={() => setEdit({ name: '', email: '', credentials: '', bio: '', slots: [], active: true })}><Icon n="plus" s={16} />Add</button>} />
+      <Head title="Therapy" sub="Therapists, their weekly times and dates, and booked sessions." right={<button className="btn btn--sm btn--fill" onClick={() => setEdit({ name: '', email: '', credentials: '', bio: '', slots: [], dates: [], days_off: [], active: true })}><Icon n="plus" s={16} />Add</button>} />
       {error && <ErrorNote error={error} retry={reload} />}
       {!data && !error && <Skeleton />}
       {data && <>
         <div className="list">
           {data.therapists.map((t: Row) => (
             <button key={t.id} onClick={() => setEdit({ ...t })}>
-              <span className="list__main"><span className="list__t">{t.name}{!t.active && <span className="adm__tag">Off</span>}</span><span className="list__s">{t.credentials} · {(t.slots || []).map((s: Row) => `${DAYS[s.day]} ${s.start}`).join(', ') || 'No times yet'}</span><span className="list__s">{t.active === false ? 'Hidden in the app: turn on Taking bookings' : (t.slots || []).length ? 'Shown in the app under Me → Therapy' : 'Shown in the app, but members can’t book until you add times'}</span></span>
+              <span className="list__main"><span className="list__t">{t.name}{!t.active && <span className="adm__tag">Off</span>}</span><span className="list__s">{t.credentials} · {availability(t)}</span><span className="list__s">{t.active === false ? 'Hidden in the app: turn on Taking bookings' : hasTimes(t) ? 'Shown in the app under Me → Therapy' : 'Shown in the app, but members can’t book until you add times'}</span></span>
               <Icon n="chev" s={16} />
             </button>
           ))}
@@ -481,6 +494,17 @@ function TherapistEditor({ row, close, saved }: { row: Row; close: () => void; s
   const [r, setR] = useState<Row>(row);
   const [day, setDay] = useState('1');
   const [start, setStart] = useState('18:00');
+  const [date, setDate] = useState(lagosDay(1));
+  const [dateStart, setDateStart] = useState('18:00');
+  const [offDay, setOffDay] = useState(lagosDay(1));
+  const today = lagosDay();
+  const dates: Row[] = (r.dates || []).filter((s: Row) => s.date >= today);
+  const daysOff: string[] = (r.days_off || []).filter((d: string) => d >= today);
+  const addDate = () => {
+    if (!date || date < today || dates.some((s) => s.date === date && s.start === dateStart)) return;
+    setR({ ...r, dates: [...dates, { date, start: dateStart }].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)) });
+  };
+  const addOff = () => { if (offDay && offDay >= today && !daysOff.includes(offDay)) setR({ ...r, days_off: [...daysOff, offDay].sort() }); };
   const { busy, err, run } = useAction();
   return (
     <Sheet open onClose={close} label="Therapist">
@@ -500,6 +524,29 @@ function TherapistEditor({ row, close, saved }: { row: Row; close: () => void; s
             <select aria-label="Day" value={day} onChange={(e) => setDay(e.target.value)}>{DAYS.slice(1).map((d, i) => <option key={d} value={i + 1}>{d}</option>)}</select>
             <input aria-label="Start time" type="time" value={start} onChange={(e) => setStart(e.target.value)} style={{ width: 120 }} />
             <button type="button" className="btn btn--sm" onClick={() => setR({ ...r, slots: [...(r.slots || []), { day: Number(day), start }] })}>Add time</button>
+          </div>
+        </Field>
+        <Field label="Specific dates (Lagos)" hint="One-off times on a date, on top of the weekly times. Members can book these up to 60 days ahead.">
+          <div className="row-gap">
+            {dates.map((s) => (
+              <button key={s.date + s.start} type="button" className="chip" onClick={() => setR({ ...r, dates: dates.filter((x) => x !== s) })}>{dayLabel(s.date)} {s.start} ×</button>
+            ))}
+          </div>
+          <div className="row-gap" style={{ marginTop: 8 }}>
+            <input aria-label="Date" type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 160 }} />
+            <input aria-label="Start time on that date" type="time" value={dateStart} onChange={(e) => setDateStart(e.target.value)} style={{ width: 120 }} />
+            <button type="button" className="btn btn--sm" onClick={addDate}>Add date</button>
+          </div>
+        </Field>
+        <Field label="Days off" hint="No weekly times on these dates. Sessions already booked stay booked.">
+          <div className="row-gap">
+            {daysOff.map((d) => (
+              <button key={d} type="button" className="chip" onClick={() => setR({ ...r, days_off: daysOff.filter((x) => x !== d) })}>{dayLabel(d)} ×</button>
+            ))}
+          </div>
+          <div className="row-gap" style={{ marginTop: 8 }}>
+            <input aria-label="Day off" type="date" min={today} value={offDay} onChange={(e) => setOffDay(e.target.value)} style={{ width: 160 }} />
+            <button type="button" className="btn btn--sm" onClick={addOff}>Block day</button>
           </div>
         </Field>
         <div className="pill-row"><span style={{ flex: 1 }}>Taking bookings</span><Switch on={r.active !== false} label="Taking bookings" onChange={(v) => setR({ ...r, active: v })} /></div>

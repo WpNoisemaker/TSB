@@ -62,7 +62,13 @@ export type JournalEntry = { id: string; iv: string; body: string; created_at: s
 export type Envelope = { id: string; name: string; budget: number; spent: number };
 export type Goal = { id: string; name: string; target: number; saved: number };
 export type Bill = { id: string; name: string; amount: number; due_day: number; paid_month: string };
-export type Therapist = { id: string; name: string; credentials: string; bio: string; slots: { day: number; start: string }[] };
+/** Availability in Lagos time: weekly `slots`, one-off `dates`, and `days_off` that block the weekly times on those dates. */
+export type Therapist = {
+  id: string; name: string; credentials: string; bio: string;
+  slots: { day: number; start: string }[];
+  dates?: { date: string; start: string }[];
+  days_off?: string[];
+};
 export type TherapySession = { id: string; client: string; therapist: string; starts_at: string; minutes: number; status: 'booked' | 'cancelled' };
 export type TherapyMessage = { id: number; session_id: string; sender: string; body: string; created_at: string };
 export type Bundle = { id: string; coins: number; naira: number; popular?: boolean };

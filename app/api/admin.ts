@@ -260,7 +260,17 @@ export default handle(async (req: VercelRequest) => {
       }
       const slots = Array.isArray(r.slots) ? (r.slots as { day: number; start: string }[])
         .filter((s) => s.day >= 1 && s.day <= 7 && /^\d\d:\d\d$/.test(s.start)).slice(0, 40) : [];
-      must(await db().from('therapists').upsert({ id, name, credentials: clean(r.credentials, 200), bio: clean(r.bio, 1500), slots, active: r.active !== false }));
+      // Dated times and days off, Lagos time. Past dates are dropped so the lists stay short.
+      const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
+      const isDay = (d: unknown) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && d >= today;
+      const dates = Array.isArray(r.dates) ? (r.dates as { date: string; start: string }[])
+        .filter((s) => s && isDay(s.date) && /^\d\d:\d\d$/.test(s.start))
+        .map((s) => ({ date: s.date, start: s.start }))
+        .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)).slice(0, 200) : [];
+      const daysOff = Array.isArray(r.days_off) ? [...new Set((r.days_off as string[]).filter(isDay))].sort().slice(0, 200) : [];
+      const res = await db().from('therapists').upsert({ id, name, credentials: clean(r.credentials, 200), bio: clean(r.bio, 1500), slots, dates, days_off: daysOff, active: r.active !== false });
+      if (res.error && /dates|days_off/.test(res.error.message)) throw new HttpError(500, 'Dates need a quick database update first: run app/supabase/schema.sql again in Supabase → SQL Editor.');
+      must(res);
       must(await db().from('profiles').update({ is_therapist: r.active !== false }).eq('id', id));
       await log('therapist.save', id, { name, active: r.active !== false });
       return { ok: true };

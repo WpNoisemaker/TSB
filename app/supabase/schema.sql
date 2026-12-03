@@ -457,6 +457,10 @@ create table if not exists therapists (
   slots jsonb not null default '[]',  -- weekly: [{day 1-7, start 'HH:MM'}], Lagos time
   active boolean not null default true
 );
+-- Date-specific availability, on top of the weekly times (all Lagos time):
+-- dates: one-off times [{date 'YYYY-MM-DD', start 'HH:MM'}]; days_off: ['YYYY-MM-DD'] with no weekly times.
+alter table therapists add column if not exists dates jsonb not null default '[]';
+alter table therapists add column if not exists days_off jsonb not null default '[]';
 create table if not exists therapy_sessions (
   id uuid primary key default gen_random_uuid(),
   client uuid not null references profiles on delete cascade default auth.uid(),
@@ -569,10 +573,22 @@ create policy live on therapy_messages for insert with check (sender = auth.uid(
   select 1 from therapy_sessions s where s.id = session_id and s.status = 'booked' and (s.client = auth.uid() or s.therapist = auth.uid())
     and now() between s.starts_at - interval '5 minutes' and s.starts_at + make_interval(mins => s.minutes)));
 
--- Booking a session spends the monthly time bank.
+-- Is a start time one the therapist offers? A weekly time on a day that isn't off, or a one-off dated time.
+create or replace function therapist_open(t uuid, at timestamptz) returns boolean language sql stable security definer set search_path = public as $$
+  with l as (select (at at time zone 'Africa/Lagos') as ts),
+  d as (select to_char(ts, 'YYYY-MM-DD') as day, extract(isodow from ts)::int as dow, to_char(ts, 'HH24:MI') as hm from l)
+  select exists (
+    select 1 from therapists th, d where th.id = t and (
+      (not coalesce(th.days_off, '[]'::jsonb) ? d.day
+        and exists (select 1 from jsonb_array_elements(coalesce(th.slots, '[]'::jsonb)) s where (s->>'day')::int = d.dow and s->>'start' = d.hm))
+      or exists (select 1 from jsonb_array_elements(coalesce(th.dates, '[]'::jsonb)) s where s->>'date' = d.day and s->>'start' = d.hm)))
+$$;
+
+-- Booking a session spends the monthly time bank, and only at a time the therapist offers.
 create or replace function therapy_bank() returns trigger language plpgsql security definer set search_path = public as $$
 declare used int; allowed int;
 begin
+  if not therapist_open(new.therapist, new.starts_at) then raise exception 'That time isn’t open any more. Pick another time.'; end if;
   select therapy_minutes into allowed from profiles where id = new.client;
   select coalesce(sum(minutes), 0) into used from therapy_sessions
     where client = new.client and status = 'booked' and date_trunc('month', starts_at) = date_trunc('month', new.starts_at);
