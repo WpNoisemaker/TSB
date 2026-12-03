@@ -520,6 +520,8 @@ ol, ul { padding: 0; list-style: none; }
 .pick__opt:has(input:checked) { border-color: var(--ink); }
 .pick__opt input { position: absolute; right: 12px; top: 12px; accent-color: var(--ink); width: 18px; height: 18px; }
 .pick__art { background: #F1F1EE; padding: 14% 10%; margin-bottom: 8px; display: grid; place-items: center; }
+.pick__art { aspect-ratio: 1.45; padding: 8% 10%; }
+.pick__art .card--vertical { width: auto; height: 100%; }
 .pick__opt > b { font: 700 20px/1.1 var(--head); letter-spacing: -.03em; }
 .pick__opt > small { color: var(--muted); font-size: 13px; }
 .pick__foot { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; font-size: 14px; flex-wrap: wrap; gap: 4px; }

@@ -19,8 +19,9 @@ add_action(
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		// Cache busting: each file's version is its last-modified time, so a re-upload is picked up at once.
-		$v = fn( string $f ) => (string) filemtime( get_theme_file_path( $f ) );
+		// Cache busting: each file's version is a short hash of its contents, so any change gets a new URL
+		// (?ver=…) and browsers, page caches and CDNs fetch it fresh, however the theme was uploaded.
+		$v = fn( string $f ) => substr( (string) md5_file( get_theme_file_path( $f ) ), 0, 10 );
 		wp_enqueue_style( 'tsb-fonts', 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Hanken+Grotesk:wght@800;900&display=swap', array(), null );
 		$kit = tsb_opt( 'adobe_kit' );
 		if ( $kit ) {

@@ -67,10 +67,12 @@
     if (t === 'premium' && !FINISH[m][val('finish')]) { var bk = $('[name=finish][value=black]'); if (bk) bk.checked = true; }
     form.dataset.finish = val('finish') || 'black';
     form.querySelectorAll('.card').forEach(function (c) {
-      if (c.closest('.pick__opt')) return;
+      var pick = c.closest('.pick__opt');
+      if (pick && !pick.querySelector('[value=premium]')) return; // the Pro option always shows the Pro card
+      var ct = pick ? 'premium' : t; // the Premium option shows the Premium choices as they're made
       c.classList.remove('card--pro', 'card--premium', 'card--black', 'card--silver', 'card--colour', 'card--vertical', 'card--horizontal', 'card--metal', 'card--plastic');
-      c.classList.add('card--' + t);
-      if (t === 'premium') c.classList.add('card--' + form.dataset.finish, 'card--' + (val('layout') || 'horizontal'), 'card--' + m);
+      c.classList.add('card--' + ct);
+      if (ct === 'premium') c.classList.add('card--' + (val('finish') || 'black'), 'card--' + (val('layout') || 'horizontal'), 'card--' + (val('material') === 'plastic' ? 'plastic' : 'metal'));
       else c.classList.add('card--black', 'card--horizontal');
     });
     var cap = $('[data-opt-caption]');
