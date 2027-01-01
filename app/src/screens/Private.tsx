@@ -198,26 +198,24 @@ function Therapy({ back }: { back: () => void }) {
 }
 
 /**
- * Open times, in order: the next two weeks of weekly slots (skipping days off),
- * plus one-off dated times up to 60 days ahead. Lagos time throughout.
+ * Open times, in order: weekly slots for today and the next two weeks (skipping days off),
+ * plus one-off dated times up to 60 days ahead. Lagos time throughout. A time stays
+ * bookable until 5 minutes before it starts, when the session chat opens.
  */
 function useSlots(t: Therapist | null) {
   return useMemo(() => {
     if (!t) return [];
     const at = (d: string, hm: string) => new Date(`${d}T${hm}:00+01:00`).toISOString();
+    const open = (iso: string) => { const ms = Date.parse(iso); return ms > Date.now() + 5 * 60e3 && ms <= Date.now() + 60 * 864e5; };
     const off = new Set(t.days_off || []);
     const out = new Set<string>();
-    for (let i = 1; i <= 14; i++) {
+    for (let i = 0; i <= 14; i++) {
       const d = new Date(Date.now() + 3600e3 + i * 864e5).toISOString().slice(0, 10);
       if (off.has(d)) continue;
       const dow = new Date(d + 'T12:00:00Z').getUTCDay() || 7;
-      for (const s of t.slots.filter((x) => x.day === dow)) out.add(at(d, s.start));
+      for (const s of t.slots.filter((x) => x.day === dow)) { const iso = at(d, s.start); if (open(iso)) out.add(iso); }
     }
-    const soon = Date.now() + 3600e3, last = Date.now() + 60 * 864e5;
-    for (const s of t.dates || []) {
-      const iso = at(s.date, s.start), ms = Date.parse(iso);
-      if (ms > soon && ms <= last) out.add(iso);
-    }
+    for (const s of t.dates || []) { const iso = at(s.date, s.start); if (open(iso)) out.add(iso); }
     return [...out].sort();
   }, [t]);
 }
