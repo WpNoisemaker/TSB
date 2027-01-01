@@ -42,7 +42,7 @@ export default handle(async (req: VercelRequest) => {
     const { data: me } = await db().from('profiles').select('name, email_handle').eq('id', u.id).single();
     const { data: guests } = await db().from('rsvps').select('email').eq('event_id', ev.id).neq('answer', 'no').neq('email', '');
     const to = [...new Set((guests || []).map((g) => g.email.toLowerCase()))];
-    await Promise.all(to.map((addr) => send({ to: addr, replyTo: u.email, subject: `${ev.title}: a note from ${me?.name || 'your host'}`, text })));
+    await Promise.all(to.map((addr) => send({ to: addr, replyTo: u.email, subject: `${ev.title}: a note from ${me?.name || 'your host'}`, text, brand: { title: ev.title, body: text, note: `From ${me?.name || 'your host'}. Reply to this email to answer them.` } })));
     return { sent: to.length };
   }
 

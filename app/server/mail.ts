@@ -1,6 +1,8 @@
-// Sending email. Pro: name@tsbcard.ng through Resend. Premium with a connected mailbox: their own SMTP.
+// Sending email. The app's own emails go through Resend, or through an ordinary mailbox (SMTP_*, e.g. cPanel).
+// Pro: name@tsbcard.ng through Resend. Premium with a connected mailbox: their own SMTP.
 import nodemailer from 'nodemailer';
 import { env, decrypt, HttpError } from './lib.js';
+import { brandHtml, type Brand } from './brand.js';
 
 export type Mail = {
   from?: string; // "Name <addr>"
@@ -8,29 +10,53 @@ export type Mail = {
   replyTo?: string;
   subject: string;
   text: string;
+  brand?: Brand; // adds the TSB design; leave out for a person's own letters
   ics?: string;
 };
 
 export type Mailbox = { address: string; host: string; port: number; user: string; pass_enc: string; name?: string };
 
+/** Can the app send its own emails? */
+export const mailReady = () => !!(env.resendKey || (env.smtp.host && env.smtp.user && env.smtp.pass));
+
 export async function send(m: Mail, mailbox?: Mailbox | null) {
+  const html = m.brand ? brandHtml(m.brand) : undefined;
   if (mailbox?.host) {
     const t = nodemailer.createTransport({
       host: mailbox.host, port: mailbox.port || 465, secure: (mailbox.port || 465) === 465,
       auth: { user: mailbox.user, pass: decrypt(mailbox.pass_enc) },
     });
     await t.sendMail({
-      from: m.from || mailbox.address, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text,
+      from: m.from || mailbox.address, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text, html,
       icalEvent: m.ics ? { method: 'REQUEST', content: m.ics } : undefined,
     });
     return;
   }
-  if (!env.resendKey) throw new HttpError(503, 'Email is not switched on yet (RESEND_API_KEY).');
+  if (!env.resendKey && mailReady()) {
+    // The mailbox must be the sender, or its server refuses the email. Keep only the display name.
+    const name = (m.from || env.mailFrom).replace(/<[^>]*>/, '').replace(/"/g, '').trim() || 'TSB Card';
+    const t = nodemailer.createTransport({
+      host: env.smtp.host, port: env.smtp.port, secure: env.smtp.port === 465, requireTLS: env.smtp.port !== 465,
+      auth: { user: env.smtp.user, pass: env.smtp.pass },
+      connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000,
+    });
+    try {
+      await t.sendMail({
+        from: { name, address: env.smtp.user }, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text, html,
+        icalEvent: m.ics ? { method: 'REQUEST', content: m.ics } : undefined,
+      });
+    } catch (e) {
+      console.error('smtp', e);
+      throw new HttpError(502, 'The email could not be sent. Please try again.');
+    }
+    return;
+  }
+  if (!env.resendKey) throw new HttpError(503, 'Email is not switched on yet.');
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.resendKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: m.from || env.mailFrom, to: [m.to], reply_to: m.replyTo, subject: m.subject, text: m.text,
+      from: m.from || env.mailFrom, to: [m.to], reply_to: m.replyTo, subject: m.subject, text: m.text, html,
       attachments: m.ics ? [{ filename: 'invite.ics', content: Buffer.from(m.ics).toString('base64'), content_type: 'text/calendar' }] : undefined,
     }),
   });

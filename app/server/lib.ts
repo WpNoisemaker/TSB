@@ -11,6 +11,13 @@ export const env = {
   appUrl: (process.env.APP_URL || 'https://tsbcard.vercel.app').replace(/\/$/, ''),
   mailDomain: process.env.MAIL_DOMAIN || 'tsbcard.ng',
   resendKey: process.env.RESEND_API_KEY || '',
+  // Any ordinary mailbox (cPanel → Connect Devices), used when there is no Resend key.
+  smtp: {
+    host: (process.env.SMTP_HOST || '').trim(),
+    port: Number(process.env.SMTP_PORT) || 465,
+    user: (process.env.SMTP_USER || '').trim(),
+    pass: process.env.SMTP_PASS || '',
+  },
   mailFrom: process.env.MAIL_FROM || 'TSB Card <hello@tsbcard.ng>',
   inboundKey: process.env.INBOUND_SECRET || '',
   // Optional services. Each feature says so in the app until its keys are set.
@@ -101,9 +108,9 @@ export function district(req: VercelRequest) {
   return city.slice(0, 60);
 }
 
-/** Short-lived, anonymous rate limit. The key is hashed with a daily salt, never stored raw. */
-export async function throttle(req: VercelRequest, scope: string, max: number, minutes: number) {
-  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+/** Short-lived, anonymous rate limit. The key is hashed with a daily salt, never stored raw. Counts per IP, or per `who` when given. */
+export async function throttle(req: VercelRequest, scope: string, max: number, minutes: number, who = '') {
+  const ip = who || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const key = sha256(`${scope}:${ip}:${new Date().toISOString().slice(0, 10)}:${env.secret}`);
   const now = new Date();
   const { data } = await db().from('throttle').select('hits, reset_at').eq('key', key).maybeSingle();

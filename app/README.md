@@ -14,7 +14,7 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 ## Going live (about 20 minutes)
 
 1. **Supabase**: create a project, open the SQL editor and run `supabase/schema.sql` (safe to run again).
-   - Authentication → Email templates → *Magic link*: put `{{ .Token }}` in the body so returning users get a 6-digit code.
+   - Authentication → URL Configuration: set Site URL to the app's address, and add it to Redirect URLs.
    - Authentication → URL configuration: Site URL `https://tsbcard.vercel.app`.
 2. **Vercel**: import the repo with **Root directory `app`**. Add the variables below, deploy, then add the domain `app.tsbcard.ng` (a CNAME to `cname.vercel-dns.com` at your DNS host).
 3. **WordPress**: Settings → TSB Card → *App connection*: paste the same `TSB_SECRET`. The web app URL is already `https://tsbcard.vercel.app`.
@@ -31,6 +31,7 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 | `OWNER_EMAIL` | Your sign-in email. Opens `/admin` with every right, including Team |
 | `MAIL_DOMAIN`, `MAIL_FROM` | `tsbcard.ng`, `TSB Card <hello@tsbcard.ng>` |
 | `RESEND_API_KEY`, `INBOUND_SECRET` | Resend API key; any random string |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | An ordinary mailbox (cPanel → Connect Devices), instead of Resend. Sends the app's own emails, sign-in included |
 | `VITE_WHATSAPP` | `+2349039498519` |
 | `VITE_ADOBE_KIT` (optional) | Adobe Fonts kit for Halyard Display |
 | `PAYSTACK_SECRET_KEY` (optional) | Buying coins. Paystack → Settings → API Keys |

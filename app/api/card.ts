@@ -104,6 +104,7 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
         from: `${name} via TSB <hello@${env.mailDomain}>`, to, replyTo: `${name} <${email}>`,
         subject: `${name} wrote from your TSB page`,
         text: `${message}\n\n— ${name} <${email}>\nSent from your TSB page. Reply to this email to answer from your own address.`,
+        brand: { title: `${name} wrote to you`, body: message, note: `From ${name} <${email}>, through your TSB page. Reply to this email to answer from your own address.` },
       }, null).catch((e) => console.error('page email', e));
     }
     return { ok: true };
@@ -130,9 +131,13 @@ export default handle(async (req: VercelRequest, res: VercelResponse) => {
     const hostEmail = publicEmail(l) || inboxOf(l);
     const invite = ics({ id: bk!.id, start, minutes, title: `${first} and ${name.split(' ')[0]}`, description: `${note}\n${link || 'The meeting link will follow by email.'}`, organizer: hostEmail, attendee: email, url: link });
     const where = link ? `Join: ${link}` : `${first} will send the meeting link.`;
+    const facts = `${when} (West Africa Time)\n${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}`;
+    const join = link ? { label: 'Join the meeting', url: link } : undefined;
     await Promise.all([
-      send({ to: email, replyTo: hostEmail, subject: `Booked with ${l.owner.name}: ${when}`, text: `You’re booked with ${l.owner.name}.\n\n${when} (West Africa Time), ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${where}\n\nWant people to book you like this? ${env.wpUrl}/?utm_source=booking`, ics: invite }),
-      inboxOf(l) && send({ to: inboxOf(l), replyTo: email, subject: `${name} booked ${minutes} min: ${when}`, text: `${name} <${email}> booked ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${note}\n${link ? `Link: ${link}` : 'Add your meeting link in the TSB App (Me → Meetings) so guests get it automatically.'}`, ics: invite }),
+      send({ to: email, replyTo: hostEmail, subject: `Booked with ${l.owner.name}: ${when}`, text: `You’re booked with ${l.owner.name}.\n\n${when} (West Africa Time), ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${where}\n\nWant people to book you like this? ${env.wpUrl}/?utm_source=booking`, ics: invite,
+        brand: { title: `You’re booked with ${l.owner.name}`, body: `${facts}${link ? '' : `\n\n${where}`}`, button: join, note: `Want people to book you like this? ${env.wpUrl}/?utm_source=booking` } }),
+      inboxOf(l) && send({ to: inboxOf(l), replyTo: email, subject: `${name} booked ${minutes} min: ${when}`, text: `${name} <${email}> booked ${minutes} minutes on ${platform === 'zoom' ? 'Zoom' : 'Google Meet'}.\n${note}\n${link ? `Link: ${link}` : 'Add your meeting link in the TSB App (Me → Meetings) so guests get it automatically.'}`, ics: invite,
+        brand: { title: `${name} booked you`, body: `${facts}${note ? `\n\n${note}` : ''}${link ? '' : '\n\nAdd your meeting link in the TSB App (Me → Meetings) so guests get it automatically.'}`, button: join, note: `Booked by ${name} <${email}>. Reply to this email to answer them.` } }),
     ].map((p) => Promise.resolve(p).catch((e) => console.error('booking email', e))));
     return { ok: true, when };
   }

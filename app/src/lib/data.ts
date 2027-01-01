@@ -175,6 +175,10 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
 }
 
 // ---------- Auth ----------
+// Read once at start, and take it out of the address bar and history straight away.
+let linkToken = new URLSearchParams(location.hash.slice(1)).get('signin') || '';
+if (linkToken) history.replaceState(history.state, '', location.pathname + location.search);
+
 export const auth = {
   async session(): Promise<Session | null | 'demo'> {
     if (DEMO) return demoSignedIn ? 'demo' : null;
@@ -190,9 +194,19 @@ export const auth = {
     const { error } = await sb!.auth.verifyOtp({ token_hash, type: 'magiclink' });
     if (error) throw new Error('Could not sign you in. Please try again.');
   },
-  async sendCode(email: string) {
+  /** Opened from the sign-in email (…/#signin=token): swap the one-time token for a session. Returns an error to show, or ''. */
+  async fromLink(): Promise<string> {
+    const token_hash = linkToken;
+    linkToken = '';
+    if (DEMO || !token_hash) return '';
+    const { error } = await sb!.auth.verifyOtp({ token_hash, type: 'email' });
+    return error ? 'That sign-in link has expired or was already used. Ask for a new one.' : '';
+  },
+  async sendCode(email: string, admin = false) {
     if (DEMO) return;
-    const { error } = await sb!.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin } });
+    // Our own branded email. Until the app has a mail service, Supabase sends its plain one.
+    if ((await server<{ sent: boolean }>('mail?a=signin', { email, admin })).sent) return;
+    const { error } = await sb!.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + (admin ? '/admin' : '/') } });
     if (error) throw new Error(/not found|signups/i.test(error.message) ? 'That email isn’t on a TSB account. Use your card and code instead.' : error.message);
   },
   async verifyCode(email: string, token: string) {
