@@ -38,16 +38,9 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
    - **anon public** key
    - **service_role** key (keep this one secret)
 4. Go to **Authentication → URL Configuration** and set **Site URL** to `https://tsbcard.vercel.app`.
-5. Go to **Authentication → Email Templates → Magic Link** and replace the message with:
-   `Your TSB App sign-in code is {{ .Token }}. It works for 1 hour.`
-6. Supabase's built-in email only sends a few messages an hour, so send sign-in emails through Resend instead. Go to **Authentication → SMTP Settings** and switch on **Custom SMTP**. Set:
-   - Host: `smtp.resend.com`
-   - Port: `465`
-   - Username: `resend`
-   - Password: your Resend API key (you'll make it in step 4)
-   - Sender: `hello@tsbcard.ng`, name `TSB Card`
+   On the same page, under **Redirect URLs**, add `https://tsbcard.vercel.app/**`. If Site URL is left at `http://localhost:3000`, links in Supabase's own emails open that address and fail.
 
-   You can come back to this after step 4.
+You don't need to edit Supabase's email templates. The app writes its own branded sign-in email as soon as it can send mail (step 5). Until then, Supabase sends its plain one.
 
 ## 3. Vercel: the app
 
@@ -70,7 +63,7 @@ On GitHub, open the pull request **"TSB Card app (PWA) and the website bridge"**
    | `MAIL_DOMAIN` | `tsbcard.ng` |
    | `MAIL_FROM` | `TSB Card <hello@tsbcard.ng>` |
    | `VITE_WHATSAPP` | `+2349039498519` |
-   | `RESEND_API_KEY` | from step 4 (you can add it after the first deploy) |
+   | `RESEND_API_KEY` | from step 5, if you use Resend (you can add it after the first deploy) |
 
 4. Click **Deploy**. After a minute or two you get a link like `tsb-card.vercel.app`. Open it on your phone. The welcome screen should appear without the gold DEMO badge.
 
@@ -89,11 +82,21 @@ Whenever you change a variable later, go to **Deployments**, open the menu (⋯)
 
 ## 5. Email: Resend for sending, and name@tsbcard.ng for receiving
 
-**Sending (needed):**
+**Sending (needed).** Choose **one**:
+
+**A. A mailbox you already have, for example in cPanel (quickest, no new account).**
+
+1. In cPanel, go to **Email Accounts**, create a mailbox such as `hello@yourdomain`, and open **Connect Devices** to see its outgoing server and port.
+2. In Vercel, add `SMTP_HOST` (the outgoing server), `SMTP_PORT` (`465`), `SMTP_USER` (the full mailbox address) and `SMTP_PASS` (its password, marked Secret).
+3. Redeploy. Every email the app sends, including sign-in emails, now comes from that mailbox with the TSB design.
+
+Pro cardholders can't send as name@tsbcard.ng this way. That needs option B, which takes over from the mailbox once its key is added.
+
+**B. Resend (needed for name@tsbcard.ng addresses, and needs that domain):**
 
 1. In Resend, go to **Domains → Add domain** and enter `tsbcard.ng`. Resend lists about four DNS records (MX, TXT and DKIM) for a `send` subdomain. Add each one at your DNS host exactly as shown. They don't touch your existing email.
 2. Click **Verify** in Resend. Once it says Verified, go to **API Keys → Create**, choose **Full access**, and copy the key.
-3. Put the key in Vercel as `RESEND_API_KEY` and redeploy. Also use it as the SMTP password in Supabase (step 2, item 6).
+3. Put the key in Vercel as `RESEND_API_KEY` and redeploy.
 
 **Receiving mail for Pro addresses like bello@tsbcard.ng.** Choose **one** of these:
 
@@ -200,5 +203,5 @@ News and The Corner still come from WordPress posts.
 
 - **The app still shows DEMO.** The Supabase variables are missing or misspelled in Vercel. Fix them and redeploy.
 - **The order has no welcome code.** The TSB_SECRET in WordPress and in Vercel don't match exactly. You can also click **Send to the app** on the order.
-- **Sign-in emails don't arrive.** Finish the Custom SMTP settings in Supabase (step 2, item 6) and check that Resend shows the domain as Verified.
+- **Sign-in emails don't arrive.** Check the `SMTP_` values in Vercel, or with Resend, that the domain shows as Verified (step 5). If the email is plain and its link goes to localhost, the app has no mail service yet, and Supabase's **Site URL** is still the default (step 2, item 4).
 - **Mail to name@tsbcard.ng doesn't reach the app.** Check that the webhook URL in Resend ends with your exact INBOUND_SECRET.

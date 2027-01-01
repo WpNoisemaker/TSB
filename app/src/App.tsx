@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { auth, db, DEMO } from './lib/data';
 import { DEMO_ID } from './lib/demo';
 import type { Profile, Task } from './lib/types';
@@ -25,6 +25,8 @@ export default function App() {
   const [unread, setUnread] = useState(0);
   const { msg, show } = useToast();
   const loc = useLocation();
+  const nav = useNavigate();
+  const [linked, setLinked] = useState(false); // the sign-in link, if there was one, has been used
 
   const refreshMe = useCallback(async () => {
     const s = await auth.session();
@@ -36,7 +38,15 @@ export default function App() {
     if (p) db.list<{ read_at: string | null }>('notifications', { order: ['created_at', false], limit: 50 }).then((n) => setUnread(n.filter((x) => !x.read_at).length)).catch(() => {});
   }, []);
 
-  useEffect(() => { refreshMe(); return auth.onChange(refreshMe); }, [refreshMe]);
+  const link = useRef<Promise<string>>(undefined);
+  useEffect(() => {
+    link.current ??= auth.fromLink();
+    link.current.then((linkError) => {
+      if (linkError) nav(location.pathname.startsWith('/admin') ? '/admin' : '/signin', { replace: true, state: { linkError } });
+      setLinked(true);
+    });
+  }, [nav]);
+  useEffect(() => { if (!linked) return; refreshMe(); return auth.onChange(refreshMe); }, [refreshMe, linked]);
 
   const dark = isDark(loc.pathname);
   useEffect(() => {
@@ -45,6 +55,7 @@ export default function App() {
   }, [dark, session]);
 
   // TSB Admin has its own sign-in: team members may have no cards or profile.
+  if (!linked) return <div className="app dark"><main className="main"><Skeleton /></main></div>;
   if (loc.pathname.startsWith('/admin')) return <Suspense fallback={<Skeleton />}><Routes><Route path="/admin/*" element={<Admin />} /></Routes></Suspense>;
 
   if (session === 'loading') return <div className="app dark"><main className="main"><Skeleton /></main></div>;

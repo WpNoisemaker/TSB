@@ -115,6 +115,7 @@ export function EnterCode() {
 
 export function SignIn() {
   const nav = useNavigate();
+  const linkError = (useLocation().state as { linkError?: string } | null)?.linkError;
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
@@ -136,7 +137,7 @@ export function SignIn() {
           <button type="button" className="btn btn--ghost btn--block" onClick={() => setSent(false)}>Use a different email</button>
         </form>
       )}
-      {err && <p className="err" role="alert">{err}</p>}
+      {(err || (!sent && linkError)) && <p className="err" role="alert">{err || linkError}</p>}
       <Link className="btn btn--block" style={{ marginTop: 24 }} to="/scan"><Icon n="scan" />Scan a card instead</Link>
     </div>
   );
