@@ -14,8 +14,7 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 ## Going live (about 20 minutes)
 
 1. **Supabase**: create a project, open the SQL editor and run `supabase/schema.sql` (safe to run again).
-   - Authentication → URL Configuration: set Site URL to the app's address, and add it to Redirect URLs.
-   - Authentication → URL configuration: Site URL `https://tsbcard.vercel.app`.
+   - Authentication → URL Configuration: set Site URL to `https://tsbcard.vercel.app` and add `https://tsbcard.vercel.app/**` to Redirect URLs.
 2. **Vercel**: import the repo with **Root directory `app`**. Add the variables below, deploy, then add the domain `app.tsbcard.ng` (a CNAME to `cname.vercel-dns.com` at your DNS host).
 3. **WordPress**: Settings → TSB Card → *App connection*: paste the same `TSB_SECRET`. The web app URL is already `https://tsbcard.vercel.app`.
 4. **Email (Resend)**: verify `tsbcard.ng`, then add an inbound route for `*@tsbcard.ng` to
