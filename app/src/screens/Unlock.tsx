@@ -179,7 +179,7 @@ export function Setup() {
       <Bar title="Step 1 of 2" back={false} />
       <h1 className="h1">What your card opens</h1>
       <p className="lede" style={{ margin: '10px 0 22px' }}>This is the page people land on when they scan one of your cards. You can change the page any time; the printed cards stay as ordered.</p>
-      <label className="row-gap" style={{ alignItems: 'center', gap: 16, marginBottom: 22, cursor: 'pointer' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 22, cursor: 'pointer' }}>
         <span style={{ width: 84, height: 84, background: photo ? `center/cover url(${photo})` : 'var(--canvas)', display: 'grid', placeItems: 'center', filter: 'grayscale(1)', flex: 'none' }}>{!photo && <Icon n="plus" />}</span>
         <span><b>Add a photo</b><span className="small" style={{ display: 'block' }}>Optional. Black-and-white works beautifully.</span></span>
         <input type="file" accept="image/*" className="sr" onChange={(e) => upload(e.target.files?.[0])} />

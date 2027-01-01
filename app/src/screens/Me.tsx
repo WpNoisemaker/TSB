@@ -49,7 +49,7 @@ function Hub() {
       </Link>
 
       <div className="tile" style={{ marginTop: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <div><p className="k">Coins</p><p className="big" style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 10 }}><span className="coin" style={{ width: 22, height: 22 }} /><CountUp to={balance} /></p></div>
           <span style={{ display: 'flex', gap: 14 }}><Link to="/me/buy" className="small u">Buy</Link><Link to="/me/coins" className="small u">History</Link></span>
         </div>
