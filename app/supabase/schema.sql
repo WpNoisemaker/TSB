@@ -680,7 +680,7 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('stories', 'stories', true, 52428800, array['video/mp4', 'video/webm', 'image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
--- Only TSB's owner and admins add videos, and only through the server (api/admin.ts checks the role).
+-- Only TSB's owner, admins and Content team add videos, and only through the server (api/admin.ts checks the role).
 -- Members can't write to content, and can't put, change or delete files in `stories`, whatever other storage policies exist.
 revoke insert, update, delete, truncate on content from anon, authenticated;
 drop policy if exists "stories add: server only" on storage.objects;

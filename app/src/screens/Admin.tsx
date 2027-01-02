@@ -18,7 +18,7 @@ const SCREENS: Record<string, [string, string]> = {
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', content: 'Content', support: 'Support', finance: 'Finance' };
 const ROLE_HELP: Record<string, string> = {
   admin: 'Everything except Team',
-  content: 'Content (not videos) and Community',
+  content: 'Content (videos included) and Community',
   support: 'Users & cards, Therapy and Community',
   finance: 'Coins and Affiliates',
 };
@@ -102,7 +102,7 @@ export default function Admin() {
           <Route path="overview" element={<Overview />} />
           {can('users') && <Route path="users" element={<Users />} />}
           {can('users') && <Route path="users/:id" element={<UserDetail toast={show} />} />}
-          {can('content') && <Route path="content" element={<Content toast={show} videos={me.role === 'owner' || me.role === 'admin'} />} />}
+          {can('content') && <Route path="content" element={<Content toast={show} />} />}
           {can('coins') && <Route path="coins" element={<Coins toast={show} />} />}
           {can('therapy') && <Route path="therapy" element={<Therapy toast={show} />} />}
           {can('community') && <Route path="community" element={<Community toast={show} />} />}
@@ -298,8 +298,8 @@ function UserDetail({ toast }: Toast) {
 // ---------- Content: business story videos, lessons, stories, roles, sponsored ----------
 const blank = (kind = 'video'): Row => ({ kind, title: '', summary: '', image_url: '', audio_url: '', link: '', partner: '', published: true, meta: {} });
 
-function Content({ toast, videos }: Toast & { videos: boolean }) {
-  const [kind, setKind] = useState(videos ? 'video' : 'lesson');
+function Content({ toast }: Toast) {
+  const [kind, setKind] = useState('video');
   const [edit, setEdit] = useState<Row | null>(null);
   const [eps, setEps] = useState<Row | null>(null);
   const { data, error, reload } = useLoad(() => api('content'));
@@ -307,7 +307,7 @@ function Content({ toast, videos }: Toast & { videos: boolean }) {
   return (
     <>
       <Head title="Content" sub="What members see in Discover. Sponsored posts show to Pro only." right={<button className="btn btn--sm btn--fill" onClick={() => setEdit(blank(kind))}><Icon n="plus" s={16} />Add</button>} />
-      <Seg value={kind} options={videos ? KINDS : KINDS.filter(([k]) => k !== 'video')} onChange={setKind} />
+      <Seg value={kind} options={KINDS} onChange={setKind} />
       {error && <ErrorNote error={error} retry={reload} />}
       {!data && !error && <Skeleton />}
       {data && (rows.length ? (
