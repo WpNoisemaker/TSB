@@ -9,6 +9,13 @@ import { ErrorNote, Icon, Skeleton, useApp, useLoad } from '../ui/kit';
 const clock = (s = 0) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const short = (n: number) => (n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, '')}K`);
 
+/** Once the story playing is well ahead of its own download, fetch the next one so a swipe starts at once. */
+function warm(v: HTMLVideoElement, next?: HTMLVideoElement) {
+  if (!next || next.preload === 'auto' || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const b = v.buffered, end = b.length ? b.end(b.length - 1) : 0;
+  if (end - v.currentTime > 20 || (v.duration && end >= v.duration - 0.5)) next.preload = 'auto';
+}
+
 /** The row at the top of Discover. Each cover opens the feed on that story. */
 export function StoryTiles() {
   const { data } = useLoad(videos);
@@ -108,6 +115,7 @@ function Feed({ list, startId, change }: { list: Video[]; startId: number; chang
       const on = (e: Event) => {
         if (e.type === 'loadedmetadata') v.classList.toggle('wide', v.videoWidth > v.videoHeight);
         if (v !== current()) return;
+        if (e.type === 'timeupdate') warm(v, pool.current.find((n) => n.dataset.i === String(atRef.current + 1)));
         setState((s) => ({ t: v.currentTime, d: v.duration || 0, wait: e.type === 'waiting' || (s.wait && e.type !== 'playing' && e.type !== 'timeupdate'), failed: e.type === 'error' }));
       };
       ['loadedmetadata', 'timeupdate', 'waiting', 'playing', 'error'].forEach((n) => v.addEventListener(n, on));
