@@ -5,7 +5,7 @@ import { db, news, stories, story, WP_URL } from '../lib/data';
 import type { Content, Episode, Post, Reply, Story } from '../lib/types';
 import { ago, dayMonth, longDate } from '../lib/format';
 import { share, openExternal } from '../lib/platform';
-import { NewsRow, NewsPage } from './News';
+import { NewsPost, NewsRow, NewsPage } from './News';
 import Stories, { StoryTiles } from './Stories';
 import { Bar, Empty, ErrorNote, Field, Icon, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
 
@@ -15,6 +15,7 @@ export default function Discover() {
   const { pathname } = useLocation();
   const m = (p: string) => matchPath(p, pathname);
   if (m('/discover/stories/:id') || m('/discover/stories')) return <Stories />;
+  if (m('/discover/news/post/:id')) return <NewsPost />;
   if (m('/discover/news')) return <NewsPage />;
   if (m('/discover/news/:id')) return <Read />;
   if (m('/discover/lesson/:id')) return <Lesson />;
@@ -28,7 +29,7 @@ export default function Discover() {
 function Home() {
   const { data, error, reload } = useLoad(stories);
   const { data: posts } = useLoad(() => db.list<Post>('community_posts', { order: ['created_at', false], limit: 3 }));
-  const { data: extra } = useLoad(() => db.list<Content>('content', { order: ['created_at', false], limit: 100 }));
+  const { data: extra } = useLoad(async () => (await Promise.all(['lesson', 'story', 'role', 'ad'].map((kind) => db.list<Content>('content', { eq: { kind }, order: ['created_at', false], limit: 20 })))).flat());
   const { data: top } = useLoad(() => news());
   const of = (k: Content['kind']) => (extra || []).filter((c) => c.kind === k);
   if (!data) return error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />;

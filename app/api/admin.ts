@@ -168,16 +168,19 @@ export default handle(async (req: VercelRequest) => {
     case 'content-save': {
       const r = (b.row || {}) as Record<string, unknown>;
       const kind = String(r.kind);
-      if (!['lesson', 'story', 'role', 'ad', 'video'].includes(kind)) throw new HttpError(400, 'Pick a type.');
+      if (!['lesson', 'story', 'role', 'ad', 'video', 'news'].includes(kind)) throw new HttpError(400, 'Pick a type.');
       const title = clean(r.title, 200);
       if (!title) throw new HttpError(400, 'Add a title.');
       const row = {
         kind, title, summary: clean(r.summary, 2000), image_url: clean(r.image_url, 500), audio_url: clean(r.audio_url, 500),
         link: clean(r.link, 500), partner: clean(r.partner, 120), published: r.published !== false,
         meta: typeof r.meta === 'object' && r.meta ? r.meta : {},
-        // Only sent for videos, so the other kinds keep working until the latest schema.sql has been run.
+        // Only sent for videos and news, so the other kinds keep working until the latest schema.sql has been run.
         ...(kind === 'video' ? { video_url: clean(r.video_url, 500) } : {}),
+        ...(kind === 'news' ? { body: clean(r.body, 60000) } : {}),
       };
+      if (kind === 'news' && row.link && !/^https:\/\//.test(row.link)) throw new HttpError(400, 'The source link should start with https://');
+      if (kind === 'news' && row.published && !row.body && !row.link) throw new HttpError(400, 'Write the article or add a link to it, or switch Published off to keep a draft.');
       if (kind === 'video' && row.published && !/^https:\/\//.test(row.video_url || '')) throw new HttpError(400, 'Add the video first, or switch Published off to keep a draft.');
       const saved = r.id
         ? must(await db().from('content').update(row).eq('id', Number(r.id)).select('*').single())

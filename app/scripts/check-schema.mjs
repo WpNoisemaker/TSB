@@ -60,6 +60,11 @@ try { await db.exec(`insert into content_likes (owner, content_id) values ('${v}
 await db.exec(`reset role`);
 const left = (await db.query(`select count(*)::int n from content_likes`)).rows[0].n;
 if (mine !== 1 || left !== 1 || forged) throw new Error(`likes not private: ${mine} ${left} ${forged}`);
+// News posted by hand: members read published posts, not drafts.
+await db.exec(`insert into content (kind, title, body, published) values ('news','Out','Text',true),('news','Not yet','Text',false); grant usage on schema public, auth to authenticated; set role authenticated`);
+const posts = (await db.query(`select title from content where kind = 'news'`)).rows;
+await db.exec(`reset role`);
+if (JSON.stringify(posts) !== '[{"title":"Out"}]') throw new Error('news posts wrong: ' + JSON.stringify(posts));
 // Only the server publishes: a signed-in member can't add, change or delete videos, through the table, the view or storage.
 await db.exec(`grant usage on schema storage, public, auth to authenticated, anon; grant all on storage.objects to authenticated, anon; grant usage on all sequences in schema storage to authenticated, anon;
   drop policy if exists loose on storage.objects; create policy loose on storage.objects for all using (true) with check (true); -- even if someone adds a wide-open policy

@@ -639,8 +639,11 @@ alter table reports add column if not exists resolved_at timestamptz;
 -- video_url, link (read more) and meta {topic, seconds}. Added from Admin → Content → Video.
 -- =====================================================================
 alter table content drop constraint if exists content_kind_check;
-alter table content add constraint content_kind_check check (kind in ('lesson', 'story', 'role', 'ad', 'video'));
+alter table content add constraint content_kind_check check (kind in ('lesson', 'story', 'role', 'ad', 'video', 'news'));
 alter table content add column if not exists video_url text not null default '';
+-- News the team posts by hand, shown among the headlines fetched automatically: title, summary, body (the article) and/or
+-- link, partner (source name, empty for TSB) and meta {topic, pin}. Added from Admin → Content → News.
+alter table content add column if not exists body text not null default '';
 
 create table if not exists content_likes (
   owner uuid not null references profiles on delete cascade default auth.uid(),
@@ -680,7 +683,7 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('stories', 'stories', true, 52428800, array['video/mp4', 'video/webm', 'image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
--- Only TSB's owner, admins and Content team add videos, and only through the server (api/admin.ts checks the role).
+-- Only TSB's owner, admins and Content team add videos and news, and only through the server (api/admin.ts checks the role).
 -- Members can't write to content, and can't put, change or delete files in `stories`, whatever other storage policies exist.
 revoke insert, update, delete, truncate on content from anon, authenticated;
 drop policy if exists "stories add: server only" on storage.objects;
