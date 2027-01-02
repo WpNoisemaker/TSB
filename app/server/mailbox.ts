@@ -4,10 +4,13 @@ import { resolveMx, resolveSrv } from 'node:dns/promises';
 import nodemailer from 'nodemailer';
 import { HttpError } from './lib.js';
 
+// Run by Google: these can use the Connect Gmail button.
+const GOOGLE = ['google.com', 'googlemail.com', 'gmail.com'];
+
 type Server = { host: string; port: number };
 
 // These refuse a normal password from other apps, so we confirm the address with an emailed code instead.
-const CODE_ONLY = ['google.com', 'googlemail.com', 'gmail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'yahoodns.net', 'icloud.com', 'me.com', 'mac.com'];
+const CODE_ONLY = [...GOOGLE, 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'yahoodns.net', 'icloud.com', 'me.com', 'mac.com'];
 // Mail host → its outgoing servers, where they can't be guessed from the domain.
 const KNOWN: [string, string[]][] = [
   ['zoho.com', ['smtppro.zoho.com', 'smtp.zoho.com']],
@@ -24,10 +27,20 @@ const TIMEOUT = { connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout:
 const transport = (s: Server, auth?: { user: string; pass: string }) =>
   nodemailer.createTransport({ ...s, secure: s.port === 465, requireTLS: s.port !== 465, auth, ...TIMEOUT });
 
+/** The mail hosts of a domain, closest first. */
+const mailHosts = async (domain: string) =>
+  (await resolveMx(domain).catch(() => [])).sort((a, b) => a.priority - b.priority).map((r) => r.exchange.toLowerCase().replace(/\.$/, '')).filter(Boolean);
+
+/** Is this a Gmail address, or company email hosted by Google? */
+export async function onGoogle(address: string) {
+  const domain = address.split('@')[1];
+  return [domain, ...(await mailHosts(domain))].some((n) => GOOGLE.some((b) => under(n, b)));
+}
+
 /** The outgoing servers that answer for this address, best first. Empty: use an emailed code. */
 export async function findServers(address: string): Promise<Server[]> {
   const domain = address.split('@')[1];
-  const mx = (await resolveMx(domain).catch(() => [])).sort((a, b) => a.priority - b.priority).map((r) => r.exchange.toLowerCase().replace(/\.$/, '')).filter(Boolean);
+  const mx = await mailHosts(domain);
   const names = [domain, ...mx];
   if (names.some((n) => CODE_ONLY.some((b) => under(n, b)))) return [];
 

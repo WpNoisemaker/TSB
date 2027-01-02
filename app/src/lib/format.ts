@@ -1,9 +1,11 @@
-import type { Task } from './types';
+import type { Profile, Task } from './types';
 
 const TZ = 'Africa/Lagos';
 
 export const naira = (n: number) => '₦' + Math.round(n).toLocaleString('en-NG');
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·';
+/** Confirmed with a code only: their emails go out through TSB, with replies to their address. */
+export const viaTsb = (me: Profile) => !!me.mailbox && !me.mailbox.host && !me.mailbox.via;
 export const firstName = (name: string) => name.split(' ')[0] || name;
 
 export function ago(iso: string) {

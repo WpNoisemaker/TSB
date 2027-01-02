@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { auth, db, server, DEMO, WP_URL } from '../lib/data';
 import type { Bundle, Coin, Note, Profile } from '../lib/types';
-import { ago, dayMonth, initials, lagosToday, naira } from '../lib/format';
+import { ago, dayMonth, initials, lagosToday, naira, viaTsb } from '../lib/format';
 import { Bar, CountUp, Empty, ErrorNote, Field, Icon, Seg, Skeleton, Switch, useAction, useApp, useLoad } from '../ui/kit';
 import { Scanner } from '../ui/Scanner';
 
@@ -157,7 +157,9 @@ function Email() {
 /** Connect your own email: type the address, then its password or a code we email. The server works out the rest. */
 function OwnEmail() {
   const { me, refreshMe, toast } = useApp();
-  const [step, setStep] = useState<'address' | 'password' | 'code'>('address');
+  const [step, setStep] = useState<'address' | 'google' | 'password' | 'code'>('address');
+  const back = new URLSearchParams(location.search).get('gmail');
+  const { data: ways } = useLoad(() => (me.mailbox ? Promise.resolve({ gmail: false }) : server<{ gmail: boolean }>('mail?a=mailbox', { a: 'mailbox', step: 'ways' })), [me.mailbox]);
   const [address, setAddress] = useState('');
   const [secret, setSecret] = useState('');
   const [ticket, setTicket] = useState('');
@@ -165,10 +167,11 @@ function OwnEmail() {
   const call = <T,>(body: Record<string, string>) => server<T>('mail?a=mailbox', { a: 'mailbox', address: address.trim(), ...body });
   const go = (s: typeof step) => { setSecret(''); setErr(''); setStep(s); };
   const sendCode = async () => { setTicket((await call<{ ticket: string }>({ step: 'code' })).ticket); go('code'); };
+  const gmail = () => run(async () => { location.href = (await server<{ url: string }>('google?a=gmail', { address: address.trim() })).url; });
   const next = () => run(async () => {
     if (step === 'address') {
-      const { way } = await call<{ way: 'password' | 'code' }>({ step: 'find' });
-      if (way === 'password') go('password'); else await sendCode();
+      const { way } = await call<{ way: 'google' | 'password' | 'code' }>({ step: 'find' });
+      if (way !== 'code') go(way); else await sendCode();
       return;
     }
     await call(step === 'password' ? { step, pass: secret } : { step: 'confirm', code: secret, ticket });
@@ -182,7 +185,7 @@ function OwnEmail() {
       <div className="sec__h"><span className="k">Your own email</span></div>
       <div className="tile" style={{ marginTop: 10 }}>
         <p className="h3" style={{ wordBreak: 'break-all' }}>{me.mailbox.address}</p>
-        <p className="small" style={{ marginTop: 6 }}>{me.mailbox.host ? 'Connected. Emails you write in the app go out from this address.' : 'Connected. Emails you write in the app carry your name, and replies go to this address.'}</p>
+        <p className="small" style={{ marginTop: 6 }}>{!viaTsb(me) ? 'Connected. Emails you write in the app go out from this address.' : 'Connected. Emails you write in the app carry your name, and replies go to this address.'}</p>
         <button className="btn btn--sm" style={{ marginTop: 12 }} disabled={busy} onClick={() => run(async () => { await server('mail?a=mailbox', { a: 'mailbox', remove: '1' }); await refreshMe(); toast('Email disconnected.'); })}>Disconnect</button>
       </div>
       {err && <p className="err" role="alert">{err}</p>}
@@ -192,7 +195,13 @@ function OwnEmail() {
   return (
     <section className="sec">
       <div className="sec__h"><span className="k">Your own email</span></div>
-      <form onSubmit={(e) => { e.preventDefault(); next(); }}>
+      {step === 'address' && back === 'failed' && <p className="err" role="alert">Gmail didn’t connect. Try again, and keep “Send email on your behalf” ticked. Or type your address to use a code.</p>}
+      {step === 'google' ? (
+        <>
+          <p className="small" style={{ margin: '10px 0 0' }}>{address.trim()} is with Google. Allow TSB to send for you and your emails go out from your own address. TSB can’t read your Gmail.</p>
+          <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={busy} onClick={gmail}>{busy ? 'One moment…' : 'Connect Gmail'}</button>
+        </>
+      ) : <form onSubmit={(e) => { e.preventDefault(); next(); }}>
         {step === 'address' && (
           <>
             <p className="small" style={{ margin: '10px 0 4px' }}>Use the address your clients already know. Type it in and we’ll do the setup.</p>
@@ -209,11 +218,12 @@ function OwnEmail() {
           <Field label="6-digit code" hint={`We sent it to ${address.trim()}. Check spam if you don’t see it.`}><input key="code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={secret} onChange={(e) => setSecret(e.target.value.replace(/\D/g, ''))} /></Field>
         )}
         <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={busy || !(step === 'address' ? address.trim() : secret)}>{busy ? 'One moment…' : step === 'address' ? 'Continue' : 'Connect email'}</button>
-      </form>
+        {step === 'address' && ways?.gmail && <button type="button" className="btn btn--block" style={{ marginTop: 10 }} disabled={busy} onClick={gmail}>Connect Gmail</button>}
+      </form>}
       {err && <p className="err" role="alert">{err}</p>}
       {step !== 'address' && (
         <>
-          <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => run(sendCode)}>{step === 'password' ? 'Use a code instead' : 'Send a new code'}</button>
+          <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => run(sendCode)}>{step === 'code' ? 'Send a new code' : 'Use a code instead'}</button>
           <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => go('address')}>Use a different email</button>
         </>
       )}
@@ -359,7 +369,7 @@ function Accounts() {
         </div>
         <Link to="/me/meetings" className="pill-row"><Icon n="video" /><span className="list__main"><span className="list__t">Zoom</span><span className="list__s">{me.zoom_link ? 'Your Zoom link is added' : 'Add your personal meeting link'}</span></span><Icon n="chev" s={18} /></Link>
         <Link to="/me/profile" className="pill-row"><Icon n="wa" /><span className="list__main"><span className="list__t">WhatsApp</span><span className="list__s">{me.phone ? `Chat buttons use ${me.phone}` : 'Add your number'}</span></span><Icon n="chev" s={18} /></Link>
-        <div className="pill-row"><Icon n="mail" /><span className="list__main"><span className="list__t">Gmail</span><span className="list__s">Email from your page already reaches your inbox through your TSB address. Two-way Gmail sync comes after Google’s review.</span></span></div>
+        <div className="pill-row"><Icon n="mail" /><span className="list__main"><span className="list__t">Gmail</span><span className="list__s">Email from your page already reaches your inbox. On Premium, connect your own address under Me → Email.</span></span></div>
       </div>
       {err && <p className="err">{err}</p>}
       <p className="tiny" style={{ marginTop: 14 }}>TSB only shows conversations that started on your page. It never reads the rest of your inbox.</p>

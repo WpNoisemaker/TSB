@@ -1,14 +1,15 @@
 // Email in the app.
 //  send    (signed in) Pro sends as name@tsbcard.ng; Premium with a connected email sends as you@yourdomain,
 //          or through TSB with replies going to you@yourdomain when the email was confirmed with a code.
-//  mailbox (signed in, Premium) connect your own email: find → password or code. No server details asked.
+//  mailbox (signed in, Premium) connect your own email: find → Google, password or code. No server details asked.
 //  signin  (public)    a branded sign-in email: a link to this app plus the one-time code.
 //  inbound (webhook)   mail arriving at name@tsbcard.ng: kept in the app and forwarded to Gmail/Yahoo.
 import type { VercelRequest } from '@vercel/node';
 import { randomInt } from 'node:crypto';
 import { db, env, handle, HttpError, user, clean, isEmail, encrypt, hmac, safeEqual, notify, throttle } from '../server/lib.js';
 import { send, mailReady, type Mailbox } from '../server/mail.js';
-import { findServers, signInto } from '../server/mailbox.js';
+import { gmailOn } from '../server/google.js';
+import { findServers, onGoogle, signInto } from '../server/mailbox.js';
 
 export default handle(async (req: VercelRequest) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -29,7 +30,7 @@ export default handle(async (req: VercelRequest) => {
     const fromAddr = box?.address || (me.email_handle ? `${me.email_handle}@${env.mailDomain}` : '');
     if (!fromAddr) throw new HttpError(400, 'Set up your email first (Me → Email).');
     const name = me.name.replace(/[<>"]/g, '');
-    if (box && !box.host) {
+    if (box && !box.host && !box.via) {
       // Confirmed with a code: TSB sends it under their name, and replies go to their own inbox.
       await throttle(req, 'send-via', 100, 1440, u.id);
       const via = env.resendKey && me.email_handle ? me.email_handle : 'hello';
@@ -48,11 +49,14 @@ export default handle(async (req: VercelRequest) => {
     };
     if (b.remove) { await save(null); return { ok: true }; }
 
+    if (b.step === 'ways') return { gmail: gmailOn() };
+
     const address = clean(b.address, 200).toLowerCase();
     if (!isEmail(address)) throw new HttpError(400, 'Enter your full email address, like you@yourdomain.com.');
 
     if (b.step === 'find') {
       await throttle(req, 'mailbox-find', 20, 15, u.id);
+      if (gmailOn() && (await onGoogle(address))) return { way: 'google' };
       return { way: (await findServers(address)).length ? 'password' : 'code' };
     }
 
