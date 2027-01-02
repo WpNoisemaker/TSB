@@ -692,3 +692,16 @@ drop policy if exists "stories change: server only" on storage.objects;
 create policy "stories change: server only" on storage.objects as restrictive for update to anon, authenticated using (bucket_id <> 'stories') with check (bucket_id <> 'stories');
 drop policy if exists "stories delete: server only" on storage.objects;
 create policy "stories delete: server only" on storage.objects as restrictive for delete to anon, authenticated using (bucket_id <> 'stories');
+
+-- The first five business stories. The files ship with the app in public/stories. Added once: running this again adds nothing while any of them is still there.
+insert into content (kind, title, summary, image_url, video_url, link, meta, published, created_at)
+select 'video', v.title, v.summary, 'https://tsbcard.vercel.app/stories/' || v.cover, 'https://tsbcard.vercel.app/stories/' || v.video, v.link,
+  jsonb_build_object('topic', v.topic, 'seconds', v.seconds), true, now() - v.n * interval '1 minute'
+from (values
+  (0, 'The $200 payment company', 'Shola Akinlade told Silicon Valley investors his company had processed $200 that month. Five years later, Stripe agreed to buy it. How Paystack became the first Nigerian company in Y Combinator, and what the $200 really proved. Narrated with an AI voice.', 'paystack-200-dollars.jpg', 'paystack-200-dollars.mp4', 'https://www.ycombinator.com/blog/helping-african-businesses-get-paid-shola-akinlade-of-paystack/', 'Founders', 131),
+  (1, 'The wrong use that built M-Pesa', 'M-Pesa started as a way to repay small loans by phone. Then customers in one Kenyan town began using it for something else, and the team was smart enough to follow them. Narrated with an AI voice.', 'mpesa-wrong-use.jpg', 'mpesa-wrong-use.mp4', 'https://www.vodafone.com/news/digital-society/m-pesa-created', 'Innovation', 126),
+  (2, 'The $50 million no', 'In 2000, Netflix offered to sell itself to Blockbuster for $50 million. Ten years later, Blockbuster filed for bankruptcy. What happened in that room in Dallas, including the part Blockbuster''s boss disputes. Narrated with an AI voice.', 'netflix-50-million-no.jpg', 'netflix-50-million-no.mp4', 'https://sports.yahoo.com/blockbuster-ceo-struggled-not-laugh-191553438.html', 'Strategy', 124),
+  (3, 'How LEGO nearly disappeared', 'By 2003, LEGO''s sales were down 30% in a year and it was about $800 million in debt. Jewellery, clothes and theme parks had nearly sunk it. The comeback started with doing less. Narrated with an AI voice.', 'lego-nearly-disappeared.jpg', 'lego-nearly-disappeared.mp4', 'https://www.theguardian.com/lifeandstyle/2017/jun/04/how-lego-clicked-the-super-brand-that-reinvented-itself', 'Turnarounds', 123),
+  (4, 'The cereal that saved Airbnb', 'Seven investors, zero yeses, and a growing credit card bill. So in 2008 Airbnb''s founders started selling $40 boxes of cereal. It kept them alive, and it got them their first big yes. Narrated with an AI voice.', 'airbnb-cereal.jpg', 'airbnb-cereal.mp4', 'https://www.cnbc.com/2023/04/18/airbnb-ceo-says-he-wooed-first-investors-with-boxes-of-cereal.html', 'Hustle', 126)
+) as v (n, title, summary, cover, video, link, topic, seconds)
+where not exists (select 1 from content where kind = 'video' and video_url like 'https://tsbcard.vercel.app/stories/%');

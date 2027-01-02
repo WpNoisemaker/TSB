@@ -1,6 +1,6 @@
 // Runs supabase/schema.sql in an in-memory Postgres (PGlite) with stubs for Supabase's auth/storage.
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 const db = new PGlite();
 await db.exec(`
   create role authenticated; create role anon;
@@ -15,6 +15,11 @@ await db.exec(`
 const sql = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8').replace(/create extension[^;]+;/, '');
 await db.exec(sql);
 await db.exec(sql); // must be re-runnable
+// The first five stories are added once, and each file they point at ships with the app.
+const seeded = (await db.query(`select video_url, image_url from content where kind = 'video' and published`)).rows;
+if (seeded.length !== 5) throw new Error('starter videos: ' + seeded.length);
+for (const f of seeded.flatMap(Object.values)) if (!existsSync(new URL('../public' + new URL(f).pathname, import.meta.url))) throw new Error('missing file ' + f);
+await db.exec(`delete from content`);
 const u = '11111111-1111-1111-1111-111111111111', v = '22222222-2222-2222-2222-222222222222';
 await db.exec(`insert into auth.users values ('${u}'),('${v}');
 insert into profiles (id, name, tier, pseudonym) values ('${u}','Bello Habeeb Adeshina','pro','Quiet Falcon 82'),('${v}','Ada','premium','Amber Heron 14');
