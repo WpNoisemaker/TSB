@@ -1,12 +1,14 @@
 // Email in the app.
-//  send    (signed in) Pro sends as name@tsbcard.ng; Premium with a connected mailbox sends as you@yourdomain.
-//  mailbox (signed in, Premium) save and test your own mailbox (SMTP).
+//  send    (signed in) Pro sends as name@tsbcard.ng; Premium with a connected email sends as you@yourdomain,
+//          or through TSB with replies going to you@yourdomain when the email was confirmed with a code.
+//  mailbox (signed in, Premium) connect your own email: find → password or code. No server details asked.
 //  signin  (public)    a branded sign-in email: a link to this app plus the 6-digit code.
 //  inbound (webhook)   mail arriving at name@tsbcard.ng: kept in the app and forwarded to Gmail/Yahoo.
 import type { VercelRequest } from '@vercel/node';
-import nodemailer from 'nodemailer';
-import { db, env, handle, HttpError, user, clean, isEmail, encrypt, safeEqual, notify, throttle } from '../server/lib.js';
+import { randomInt } from 'node:crypto';
+import { db, env, handle, HttpError, user, clean, isEmail, encrypt, hmac, safeEqual, notify, throttle } from '../server/lib.js';
 import { send, mailReady, type Mailbox } from '../server/mail.js';
+import { findServers, signInto } from '../server/mailbox.js';
 
 export default handle(async (req: VercelRequest) => {
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -26,24 +28,66 @@ export default handle(async (req: VercelRequest) => {
     const box = me.mailbox as Mailbox | null;
     const fromAddr = box?.address || (me.email_handle ? `${me.email_handle}@${env.mailDomain}` : '');
     if (!fromAddr) throw new HttpError(400, 'Set up your email first (Me → Email).');
-    if (!box?.host && !env.resendKey) throw new HttpError(503, `Sending from @${env.mailDomain} is not switched on yet.`);
-    await send({ from: `${me.name} <${fromAddr}>`, to, subject, text }, box?.host ? box : null);
+    const name = me.name.replace(/[<>"]/g, '');
+    if (box && !box.host) {
+      // Confirmed with a code: TSB sends it under their name, and replies go to their own inbox.
+      await throttle(req, 'send-via', 100, 1440, u.id);
+      const via = env.resendKey && me.email_handle ? me.email_handle : 'hello';
+      await send({ from: `${name} via TSB <${via}@${env.mailDomain}>`, to, replyTo: fromAddr, subject, text });
+    } else if (!box && !env.resendKey) throw new HttpError(503, `Sending from @${env.mailDomain} is not switched on yet.`);
+    else await send({ from: `${name} <${fromAddr}>`, to, subject, text }, box);
     await db().from('messages').insert({ owner: u.id, contact_id: b.contact_id || null, direction: 'out', from_name: me.name, from_email: fromAddr, to_email: to, subject, body: text, source: 'mail', read_at: new Date().toISOString() });
     return { ok: true };
   }
 
   if (a === 'mailbox') {
-    if (me.tier !== 'premium') throw new HttpError(403, 'Connecting your own mailbox comes with TSB Premium.');
-    if (b.remove) { await db().from('profiles').update({ mailbox: null }).eq('id', u.id); return { ok: true }; }
-    const box = { address: clean(b.address, 200).toLowerCase(), host: clean(b.host, 200), port: Number(b.port) || 465, user: clean(b.user, 200) };
-    if (!isEmail(box.address) || !box.host || !box.user || !b.pass) throw new HttpError(400, 'Fill in every field.');
-    try {
-      await nodemailer.createTransport({ host: box.host, port: box.port, secure: box.port === 465, auth: { user: box.user, pass: b.pass } }).verify();
-    } catch {
-      throw new HttpError(400, 'Couldn’t sign in to that mailbox. Check the server, port, username and password (an app password if you use 2-step sign-in).');
+    if (me.tier !== 'premium') throw new HttpError(403, 'Connecting your own email comes with TSB Premium.');
+    const save = async (mailbox: Partial<Mailbox> | null) => {
+      const { error } = await db().from('profiles').update({ mailbox }).eq('id', u.id);
+      if (error) throw new HttpError(500, 'We couldn’t save that. Please try again.');
+    };
+    if (b.remove) { await save(null); return { ok: true }; }
+
+    const address = clean(b.address, 200).toLowerCase();
+    if (!isEmail(address)) throw new HttpError(400, 'Enter your full email address, like you@yourdomain.com.');
+
+    if (b.step === 'find') {
+      await throttle(req, 'mailbox-find', 20, 15, u.id);
+      return { way: (await findServers(address)).length ? 'password' : 'code' };
     }
-    await db().from('profiles').update({ mailbox: { ...box, pass_enc: encrypt(b.pass) } }).eq('id', u.id);
-    return { ok: true, address: box.address };
+
+    if (b.step === 'password') {
+      if (!b.pass) throw new HttpError(400, 'Enter the password for this email.');
+      await throttle(req, 'mailbox-pass', 8, 15, u.id);
+      const server = await signInto(address, String(b.pass));
+      await save({ address, ...server, user: address, pass_enc: encrypt(String(b.pass)) });
+      return { ok: true };
+    }
+
+    // The code isn't stored: the app holds a signed ticket that only matches this person, address, code and time.
+    const ticket = (code: string, t: number) => `${t}.${hmac(`mailbox:${u.id}:${address}:${code}:${t}`)}`;
+    if (b.step === 'code') {
+      if (!mailReady()) throw new HttpError(503, 'We can’t send codes yet. Please try again later.');
+      await throttle(req, 'mailbox-code', 5, 15, u.id);
+      await throttle(req, 'mailbox-to', 5, 15, address);
+      const code = String(randomInt(1e6)).padStart(6, '0');
+      const note = 'The code works for 15 minutes. If you didn’t ask for this, you can ignore this email.';
+      await send({
+        to: address, subject: `${code} is your code to connect this email`,
+        text: `Type this code in the TSB App to connect ${address}: ${code}\n\n${note}\n\nTSB Card`,
+        brand: { title: 'Connect this email', body: `You’re connecting ${address} to the TSB App.`, code, codeLabel: 'Type this code in the app:', note },
+      });
+      return { ticket: ticket(code, Math.floor(Date.now() / 1000)) };
+    }
+
+    if (b.step === 'confirm') {
+      await throttle(req, 'mailbox-confirm', 8, 15, u.id);
+      const t = Number(String(b.ticket || '').split('.')[0]);
+      if (!t || Date.now() / 1000 - t > 900) throw new HttpError(400, 'That code has expired. Send a new one.');
+      if (!safeEqual(ticket(clean(b.code, 10).replace(/\D/g, ''), t), String(b.ticket))) throw new HttpError(400, 'That code isn’t right. Check the email and try again.');
+      await save({ address });
+      return { ok: true };
+    }
   }
 
   throw new HttpError(400, 'Unknown action');

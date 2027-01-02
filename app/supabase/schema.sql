@@ -15,7 +15,7 @@ create table if not exists profiles (
   tier text not null default 'pro' check (tier in ('pro', 'premium')),
   email_handle text unique,            -- Pro: handle@tsbcard.ng
   forward_to text not null default '', -- Pro: copy incoming mail to Gmail/Yahoo
-  mailbox jsonb,                       -- Premium: {address, host, port, user, pass_enc}
+  mailbox jsonb,                       -- Premium: {address, host, port, user, pass_enc}, or just {address} when confirmed with a code
   meet_link text not null default '',
   zoom_link text not null default '',
   hours jsonb not null default '{"days":[1,2,3,4,5],"start":"09:00","end":"17:00","lengths":[15,30],"platforms":["meet","zoom"]}',

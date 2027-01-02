@@ -6,6 +6,7 @@ export type Brand = {
   title: string;
   body: string;                            // plain text; blank lines start a new paragraph
   code?: string;                           // sign-in code, shown large
+  codeLabel?: string;                      // the line above the code
   button?: { label: string; url: string };
   note?: string;                           // small print under the body
 };
@@ -19,7 +20,7 @@ export function brandHtml(b: Brand) {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td bgcolor="#0D0E11"><a href="${esc(b.button.url)}" style="display:inline-block;padding:15px 28px;font:600 16px/1 ${FONT};color:#ffffff;text-decoration:none">${esc(b.button.label)}</a></td></tr></table>`
     : '';
   const code = b.code
-    ? `<p style="margin:0 0 8px;font:400 14px/1.5 ${FONT};color:#55585E">Or type this code in the app:</p><p style="margin:0 0 24px;padding:16px 20px;background:#F3EBD8;font:700 30px/1.2 ${FONT};letter-spacing:8px;color:#111111">${esc(b.code)}</p>`
+    ? `<p style="margin:0 0 8px;font:400 14px/1.5 ${FONT};color:#55585E">${esc(b.codeLabel || 'Or type this code in the app:')}</p><p style="margin:0 0 24px;padding:16px 20px;background:#F3EBD8;font:700 30px/1.2 ${FONT};letter-spacing:8px;color:#111111">${esc(b.code)}</p>`
     : '';
   const note = b.note ? `<p style="margin:8px 0 0;padding:16px 0 0;border-top:1px solid #E4E3DE;font:400 13px/1.55 ${FONT};color:#55585E;word-break:break-word">${esc(b.note).replace(/\n/g, '<br>')}</p>` : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(b.title)}</title></head>

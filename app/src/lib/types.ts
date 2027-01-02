@@ -2,7 +2,7 @@ export type Tier = 'pro' | 'premium';
 
 export type Profile = {
   id: string; name: string; title: string; org: string; city: string; phone: string; tier: Tier;
-  email_handle: string | null; forward_to: string; mailbox: { address: string; host: string; port: number; user: string } | null;
+  email_handle: string | null; forward_to: string; mailbox: { address: string; host?: string } | null; // no host: confirmed with a code, sent through TSB
   meet_link: string; zoom_link: string;
   hours: { days: number[]; start: string; end: string; lengths: number[]; platforms: string[] };
   brand: { bg?: string; fg?: string; accent?: string; page?: string; font?: string } | null; // Premium page brand, see server/page.ts
