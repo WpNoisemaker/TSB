@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { reducedMotion } from '../lib/platform';
 import type { Profile, Tier } from '../lib/types';
@@ -25,6 +26,7 @@ const P: Record<string, string> = {
   reply: 'M10 8L4 13l6 5M4 13h11a5 5 0 0 1 5 5v1', more: 'M5 12h.01M12 12h.01M19 12h.01', download: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
   wallet: 'M3 7h16v12H3zM3 7l12-3v3M15 13h2', briefcase: 'M3 8h18v11H3zM9 8V5h6v3', mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4', pause: 'M8 5v14M16 5v14', book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5',
+  sound: 'M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11', mute: 'M4 9.5v5h3.5L12 18V6L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5', down: 'M12 5v14M5 12l7 7 7-7', refresh: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4',
   swap: 'M7 7h13l-4-4M17 17H4l4 4', play: 'M7 4l13 8-13 8z', out: 'M15 4h5v16h-5M10 8l-4 4 4 4M6 12h11',
 };
 export function Icon({ n, s = 20, w = 1.7 }: { n: keyof typeof P | string; s?: number; w?: number }) {
@@ -87,10 +89,12 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
     return () => removeEventListener('keydown', k);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Drawn at the top of the app: inside a screen, its opening animation would pin the sheet to the end of a long page.
+  return createPortal(
     <div className="scrim" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>{children}</div>
-    </div>
+    </div>,
+    document.querySelector('.app') || document.body,
   );
 }
 

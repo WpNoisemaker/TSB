@@ -632,3 +632,49 @@ alter table admin_log enable row level security;
 alter table profiles add column if not exists paused boolean not null default false;
 -- Community reports the team has dealt with.
 alter table reports add column if not exists resolved_at timestamptz;
+
+-- =====================================================================
+-- Part 4: Business stories, the short-video feed in Discover. Safe to run again.
+-- A video is a `content` row with kind 'video': title, summary (the caption), image_url (cover),
+-- video_url, link (read more) and meta {topic, seconds}. Added from Admin → Content → Video.
+-- =====================================================================
+alter table content drop constraint if exists content_kind_check;
+alter table content add constraint content_kind_check check (kind in ('lesson', 'story', 'role', 'ad', 'video'));
+alter table content add column if not exists video_url text not null default '';
+
+create table if not exists content_likes (
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  content_id bigint not null references content on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, content_id)
+);
+create index if not exists content_likes_content on content_likes (content_id);
+create table if not exists content_saves (
+  owner uuid not null references profiles on delete cascade default auth.uid(),
+  content_id bigint not null references content on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, content_id)
+);
+alter table content_likes enable row level security;
+alter table content_saves enable row level security;
+drop policy if exists own on content_likes;
+create policy own on content_likes for all using (owner = auth.uid()) with check (owner = auth.uid());
+drop policy if exists own on content_saves;
+create policy own on content_saves for all using (owner = auth.uid()) with check (owner = auth.uid());
+
+-- The feed as a member sees it: how many likes, never whose.
+create or replace view video_feed with (security_invoker = false) as
+select c.id, c.title, c.summary, c.image_url, c.video_url, c.link, c.meta, c.created_at,
+  (select count(*) from content_likes l where l.content_id = c.id)::int as likes,
+  exists (select 1 from content_likes l where l.content_id = c.id and l.owner = auth.uid()) as liked,
+  exists (select 1 from content_saves s where s.content_id = c.id and s.owner = auth.uid()) as saved
+from content c
+where c.kind = 'video' and c.published and c.video_url <> '' and auth.uid() is not null;
+revoke all on video_feed from anon;
+grant select on video_feed to authenticated;
+
+-- Videos and covers. Anyone with the link can watch; only the server hands out upload links.
+-- 50 MB is the most Supabase's free plan takes per file.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('stories', 'stories', true, 52428800, array['video/mp4', 'video/webm', 'image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;

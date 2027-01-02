@@ -3,7 +3,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
 import { demoAdmin } from './demoAdmin';
-import type { Catalog, Story } from './types';
+import type { Catalog, Content, News, Story, Video } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -81,7 +81,7 @@ export const db = {
 
   async upsert(table: string, row: Row) {
     if (DEMO) {
-      const keys = ({ moods: ['owner', 'day'], push_subs: ['endpoint'] } as Record<string, string[]>)[table] || ['owner' in row ? 'owner' : 'id'];
+      const keys = ({ moods: ['owner', 'day'], content_likes: ['owner', 'content_id'], content_saves: ['owner', 'content_id'], push_subs: ['endpoint'] } as Record<string, string[]>)[table] || ['owner' in row ? 'owner' : 'id'];
       row = { owner: DEMO_ID, ...row };
       const found = (demoStore[table] || []).find((r) => keys.every((k) => r[k] === row[k]));
       if (found) Object.assign(found, row); else (demoStore[table] ||= []).push(row);
@@ -267,6 +267,52 @@ export async function story(id: number): Promise<Story | null> {
     if (r.ok) { const d = await r.json(); return DEMO ? mapWp(d, true) : d; }
   } catch { /* fall through */ }
   return DEMO ? local ?? null : null;
+}
+
+/** Business stories, newest first, with like counts and whether this member liked or saved each one. */
+export async function videos(): Promise<Video[]> {
+  if (!DEMO) return db.list<Video>('video_feed', { order: ['created_at', false], limit: 200 });
+  const has = (table: string, id: number) => (demoStore[table] || []).some((r) => r.content_id === id);
+  return (await db.list<Content & { likes?: number }>('content', { eq: { kind: 'video' }, order: ['created_at', false] }))
+    .filter((c) => c.video_url && (c as { published?: boolean }).published !== false)
+    .map((c) => ({ id: c.id, title: c.title, summary: c.summary, image_url: c.image_url, video_url: c.video_url!, link: c.link, meta: c.meta, created_at: c.created_at, likes: has('content_likes', c.id) ? 1 : 0, liked: has('content_likes', c.id), saved: has('content_saves', c.id) }));
+}
+export const mark = (table: 'content_likes' | 'content_saves', content_id: number, on: boolean) =>
+  on ? db.upsert(table, { content_id }) : db.remove(table, { content_id });
+
+/** Business news from top sources, grouped by story. Kept for five minutes so moving around the app doesn't refetch. */
+let newsCache: { at: number; data: News } | null = null;
+export async function news(fresh = false): Promise<News> {
+  if (!fresh && newsCache && Date.now() - newsCache.at < 300000) return newsCache.data;
+  let data: News;
+  if (DEMO) data = (await import('./demoNews.json')).default; // real headlines, saved when this was built
+  else {
+    const r = await fetch('/api/site?a=news');
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || 'Business news is unavailable right now. Try again in a few minutes.');
+    data = body;
+  }
+  newsCache = { at: Date.now(), data };
+  return data;
+}
+
+/** Team only: send a video or cover straight to storage with a one-time link, reporting progress from 0 to 1. */
+export async function uploadStoryFile(file: Blob, onProgress: (p: number) => void = () => {}): Promise<string> {
+  if (DEMO) { onProgress(1); return URL.createObjectURL(file); }
+  const { upload, url: publicUrl } = await server<{ upload: string; url: string }>('admin', { a: 'video-upload', type: file.type });
+  const form = new FormData();
+  form.append('cacheControl', '31536000');
+  form.append('', file);
+  await new Promise<void>((ok, fail) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', upload);
+    x.setRequestHeader('apikey', key!);
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => (x.status < 300 ? ok() : fail(new Error('The upload didn’t finish. Try again.')));
+    x.onerror = () => fail(new Error('The upload stopped. Check your connection and try again.'));
+    x.send(form);
+  });
+  return publicUrl;
 }
 
 // Same mapping as server/wp.ts, for demo mode talking to the site directly.

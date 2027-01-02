@@ -75,6 +75,7 @@ export function demoAdmin(b: Row): unknown {
     case 'content-save': {
       const r = b.row as Row;
       if (!String(r.title || '').trim()) throw new Error('Add a title.');
+      if (r.kind === 'video' && r.published !== false && !r.video_url) throw new Error('Add the video first, or switch Published off to keep a draft.');
       if (r.id) Object.assign(demoStore.content.find((c) => c.id === r.id)!, r);
       else demoStore.content.unshift({ ...r, id: Date.now(), created_at: new Date().toISOString() });
       addLog(r.id ? 'content.update' : 'content.add', String(r.title)); return { row: r };

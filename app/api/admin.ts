@@ -2,7 +2,7 @@
 // Who you are comes from your Supabase sign-in; what you may do comes from your role, checked here
 // on every call. The owner is OWNER_EMAIL; everyone else is a row in `team`. Every change is logged.
 import type { VercelRequest } from '@vercel/node';
-import { db, env, handle, HttpError, user, callWp, clean, isEmail, notify } from '../server/lib.js';
+import { db, env, handle, HttpError, user, callWp, clean, isEmail, notify, randomToken } from '../server/lib.js';
 import { send } from '../server/mail.js';
 
 const SCREENS = ['overview', 'users', 'content', 'coins', 'therapy', 'community', 'affiliates', 'team'] as const;
@@ -22,7 +22,7 @@ const PACK_STATUSES = ['ordered', 'proof', 'approved', 'printing', 'shipped', 'd
 const ACTIONS: Record<string, Screen> = {
   whoami: 'overview', overview: 'overview',
   users: 'users', user: 'users', 'user-save': 'users', 'pack-save': 'users',
-  content: 'content', 'content-save': 'content', 'content-delete': 'content', episodes: 'content', 'episode-save': 'content', 'episode-delete': 'content',
+  content: 'content', 'content-save': 'content', 'content-delete': 'content', 'video-upload': 'content', episodes: 'content', 'episode-save': 'content', 'episode-delete': 'content',
   coins: 'coins', 'coins-adjust': 'coins',
   therapy: 'therapy', 'therapist-save': 'therapy',
   reports: 'community', 'report-act': 'community',
@@ -168,24 +168,39 @@ export default handle(async (req: VercelRequest) => {
     case 'content-save': {
       const r = (b.row || {}) as Record<string, unknown>;
       const kind = String(r.kind);
-      if (!['lesson', 'story', 'role', 'ad'].includes(kind)) throw new HttpError(400, 'Pick a type.');
+      if (!['lesson', 'story', 'role', 'ad', 'video'].includes(kind)) throw new HttpError(400, 'Pick a type.');
       const title = clean(r.title, 200);
       if (!title) throw new HttpError(400, 'Add a title.');
       const row = {
         kind, title, summary: clean(r.summary, 2000), image_url: clean(r.image_url, 500), audio_url: clean(r.audio_url, 500),
         link: clean(r.link, 500), partner: clean(r.partner, 120), published: r.published !== false,
         meta: typeof r.meta === 'object' && r.meta ? r.meta : {},
+        // Only sent for videos, so the other kinds keep working until the latest schema.sql has been run.
+        ...(kind === 'video' ? { video_url: clean(r.video_url, 500) } : {}),
       };
+      if (kind === 'video' && row.published && !/^https:\/\//.test(row.video_url || '')) throw new HttpError(400, 'Add the video first, or switch Published off to keep a draft.');
       const saved = r.id
         ? must(await db().from('content').update(row).eq('id', Number(r.id)).select('*').single())
         : must(await db().from('content').insert(row).select('*').single());
       await log(r.id ? 'content.update' : 'content.add', String(saved.id), { kind, title });
       return { row: saved };
     }
-    case 'content-delete':
-      must(await db().from('content').delete().eq('id', Number(b.id)));
+    // A one-time link for the browser to send a video or cover straight to storage (Vercel's own limit is 4.5 MB).
+    case 'video-upload': {
+      const ext = ({ 'video/mp4': 'mp4', 'video/webm': 'webm', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[String(b.type)];
+      if (!ext) throw new HttpError(400, 'Use an MP4 video.');
+      const file = `${new Date().toISOString().slice(0, 10)}-${randomToken(10)}.${ext}`;
+      const { data, error } = await db().storage.from('stories').createSignedUploadUrl(file);
+      if (error || !data) throw new HttpError(503, 'Video storage isn’t set up yet. Run the latest schema.sql in Supabase.');
+      return { upload: data.signedUrl, url: db().storage.from('stories').getPublicUrl(file).data.publicUrl };
+    }
+    case 'content-delete': {
+      const gone = must(await db().from('content').delete().eq('id', Number(b.id)).select('*'));
+      const files = (gone || []).flatMap((r) => [r.video_url, r.image_url]).map((u) => String(u || '').split('/storage/v1/object/public/stories/')[1]).filter(Boolean);
+      if (files.length) await db().storage.from('stories').remove(files);
       await log('content.delete', String(b.id));
       return { ok: true };
+    }
     case 'episodes':
       return { episodes: must(await db().from('episodes').select('*').eq('story_id', Number(b.story)).order('n')) };
     case 'episode-save': {

@@ -2,7 +2,7 @@
 // What each person sees depends on their role; the server checks the role again on every call.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { auth, server, DEMO } from '../lib/data';
+import { auth, server, uploadStoryFile, DEMO } from '../lib/data';
 import { ago, naira } from '../lib/format';
 import { Empty, ErrorNote, Field, Icon, Seg, Sheet, Skeleton, Switch, useAction, useLoad, useToast } from '../ui/kit';
 
@@ -23,7 +23,7 @@ const ROLE_HELP: Record<string, string> = {
   finance: 'Coins and Affiliates',
 };
 const PACK_STATUSES = ['ordered', 'proof', 'approved', 'printing', 'shipped', 'delivered', 'active', 'cancelled'];
-const KINDS: [string, string][] = [['lesson', 'Lesson'], ['story', 'Story'], ['role', 'Role'], ['ad', 'Sponsored']];
+const KINDS: [string, string][] = [['video', 'Video'], ['lesson', 'Lesson'], ['story', 'Story'], ['role', 'Role'], ['ad', 'Sponsored']];
 const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** 'YYYY-MM-DD' as 'Fri 12 Dec'. */
 const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
@@ -295,11 +295,11 @@ function UserDetail({ toast }: Toast) {
   );
 }
 
-// ---------- Content: lessons, stories, roles, sponsored ----------
-const blank = (kind = 'lesson'): Row => ({ kind, title: '', summary: '', image_url: '', audio_url: '', link: '', partner: '', published: true, meta: {} });
+// ---------- Content: business story videos, lessons, stories, roles, sponsored ----------
+const blank = (kind = 'video'): Row => ({ kind, title: '', summary: '', image_url: '', audio_url: '', link: '', partner: '', published: true, meta: {} });
 
 function Content({ toast }: Toast) {
-  const [kind, setKind] = useState('lesson');
+  const [kind, setKind] = useState('video');
   const [edit, setEdit] = useState<Row | null>(null);
   const [eps, setEps] = useState<Row | null>(null);
   const { data, error, reload } = useLoad(() => api('content'));
@@ -329,6 +329,7 @@ function Content({ toast }: Toast) {
 function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () => void; saved: (m: string) => void; episodes: (r: Row) => void }) {
   const [r, setR] = useState<Row>(row);
   const { busy, err, run } = useAction();
+  const [sending, setSending] = useState(false);
   const set = (k: string, v: unknown) => setR((x) => ({ ...x, [k]: v }));
   const meta = (k: string, v: unknown) => setR((x) => ({ ...x, meta: { ...(x.meta || {}), [k]: v } }));
   const chapters = (r.meta?.chapters || []).map((c: Row) => `${Math.floor(c.at / 60)}:${String(c.at % 60).padStart(2, '0')} ${c.t}`).join('\n');
@@ -338,8 +339,12 @@ function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () =>
       <h2 className="h3">{r.id ? 'Edit' : 'Add'} {KINDS.find(([k]) => k === r.kind)?.[1].toLowerCase()}</h2>
       <div style={{ marginTop: 16 }}>
         <Field label="Title"><input value={r.title} onChange={(e) => set('title', e.target.value)} /></Field>
-        <Field label="Summary"><textarea rows={3} value={r.summary} onChange={(e) => set('summary', e.target.value)} /></Field>
-        <Field label="Image link" hint="A https:// link to the picture."><input value={r.image_url} onChange={(e) => set('image_url', e.target.value)} /></Field>
+        <Field label={r.kind === 'video' ? 'Caption' : 'Summary'}><textarea rows={3} value={r.summary} onChange={(e) => set('summary', e.target.value)} /></Field>
+        {r.kind === 'video' && <>
+          <Field label="Topic" hint="One or two words above the title, like Founders or Money."><input maxLength={24} value={r.meta?.topic || ''} onChange={(e) => meta('topic', e.target.value)} /></Field>
+          <VideoFile r={r} set={set} meta={meta} sending={setSending} />
+        </>}
+        <Field label={r.kind === 'video' ? 'Cover link' : 'Image link'} hint={r.kind === 'video' ? 'Filled in from the video. Paste another https:// link to change it.' : 'A https:// link to the picture.'}><input value={r.image_url} onChange={(e) => set('image_url', e.target.value)} /></Field>
         {r.kind === 'lesson' && <>
           <Field label="Audio link"><input value={r.audio_url} onChange={(e) => set('audio_url', e.target.value)} /></Field>
           <Field label="Minutes"><input inputMode="numeric" value={r.meta?.minutes || ''} onChange={(e) => meta('minutes', Number(e.target.value.replace(/\D/g, '')) || undefined)} /></Field>
@@ -354,16 +359,76 @@ function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () =>
           <Field label="Partner"><input value={r.partner} onChange={(e) => set('partner', e.target.value)} /></Field>
           <Field label="Why members see this" hint="Shown under “Why am I seeing this?”"><input value={r.meta?.why || ''} onChange={(e) => meta('why', e.target.value)} /></Field>
         </>}
-        {r.kind !== 'lesson' && <Field label="Link"><input value={r.link} onChange={(e) => set('link', e.target.value)} /></Field>}
+        {r.kind !== 'lesson' && <Field label={r.kind === 'video' ? 'Read more link (optional)' : 'Link'}><input value={r.link} onChange={(e) => set('link', e.target.value)} /></Field>}
         <div className="pill-row"><span style={{ flex: 1 }}>Published</span><Switch on={r.published !== false} label="Published" onChange={(v) => set('published', v)} /></div>
       </div>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="btns" style={{ marginTop: 16 }}>
-        <button className="btn btn--fill" disabled={busy} onClick={() => run(async () => { await api('content-save', { row: r }); saved('Saved. Members see it in Discover.'); })}>{busy ? 'Saving' : 'Save'}</button>
+        <button className="btn btn--fill" disabled={busy || sending} onClick={() => run(async () => { await api('content-save', { row: r }); saved('Saved. Members see it in Discover.'); })}>{busy ? 'Saving' : 'Save'}</button>
         {r.kind === 'story' && r.id && <button className="btn" onClick={() => episodes(r)}>Episodes</button>}
         {r.id && <button className="btn btn--ghost" disabled={busy} onClick={() => confirm(`Delete “${r.title}”? This can’t be undone.`) && run(async () => { await api('content-delete', { id: r.id }); saved('Deleted.'); })}>Delete</button>}
       </div>
     </Sheet>
+  );
+}
+
+/** A cover from the video itself: the frame one second in, as a JPEG. Empty if the browser can't read the file. */
+function readVideo(file: File) {
+  return new Promise<{ cover: Blob | null; seconds: number; tall: boolean }>((done, fail) => {
+    const v = document.createElement('video');
+    const url = URL.createObjectURL(file);
+    const end = (cover: Blob | null) => { clearTimeout(slow); URL.revokeObjectURL(url); done({ cover, seconds: Math.round(v.duration) || 0, tall: v.videoHeight >= v.videoWidth }); };
+    const slow = setTimeout(() => end(null), 15000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onerror = () => { clearTimeout(slow); URL.revokeObjectURL(url); fail(new Error('This video won’t play in a browser. Export it as MP4 (H.264) and try again.')); };
+    v.onloadeddata = () => { v.currentTime = Math.min(1, v.duration / 2 || 0); };
+    v.onseeked = () => {
+      const c = document.createElement('canvas');
+      const k = Math.min(1, 720 / v.videoWidth);
+      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(end, 'image/jpeg', 0.82);
+    };
+    v.src = url;
+  });
+}
+
+function VideoFile({ r, set, meta, sending }: { r: Row; set: (k: string, v: unknown) => void; meta: (k: string, v: unknown) => void; sending: (b: boolean) => void }) {
+  const [pct, setPct] = useState(-1);
+  const { err, run } = useAction();
+  const [note, setNote] = useState('');
+  const pick = (file?: File) => file && run(async () => {
+    setNote('');
+    if (!['video/mp4', 'video/webm'].includes(file.type)) throw new Error('Use an MP4 video. Most editing apps offer it under Export.');
+    if (file.size > 50 * 1024 * 1024) throw new Error(`This file is ${Math.round(file.size / 1048576)} MB. Keep it under 50 MB: export at 720 × 1280.`);
+    setPct(0); sending(true);
+    try {
+      const { cover, seconds, tall } = await readVideo(file);
+      const url = await uploadStoryFile(file, setPct);
+      if (cover) set('image_url', await uploadStoryFile(cover));
+      set('video_url', url); meta('seconds', seconds);
+      if (!tall) setNote('This video is wider than it is tall, so members see it with black bars. 9:16 fills the screen.');
+    } finally { setPct(-1); sending(false); }
+  });
+  return (
+    <div className="field">
+      <span>Video</span>
+      <div className="vid" style={{ marginTop: 0 }}>
+        {r.video_url ? <video key={r.video_url} className="vid__p" src={r.video_url} poster={r.image_url || undefined} controls playsInline preload="metadata" /> : <div className="vid__p vid__p--none"><Icon n="video" s={26} /></div>}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <label className="btn btn--sm" style={{ position: 'relative' }}>{pct >= 0 ? `Uploading ${Math.round(pct * 100)}%` : r.video_url ? 'Replace video' : 'Choose video'}
+            <input type="file" accept="video/mp4,video/webm" disabled={pct >= 0} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          {r.video_url && pct < 0 && <label className="btn btn--sm btn--ghost" style={{ position: 'relative' }}>Change cover
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(async () => { sending(true); try { set('image_url', await uploadStoryFile(f)); } finally { sending(false); } }); }} />
+          </label>}
+          {pct >= 0 && <div className="meter meter--gold" role="progressbar" aria-label="Upload" aria-valuenow={Math.round(pct * 100)}><i style={{ width: `${pct * 100}%` }} /></div>}
+          <p className="hint">MP4, upright (9:16), about two minutes, up to 50 MB. The cover and length fill in by themselves.</p>
+          {note && <p className="hint">{note}</p>}
+          {err && <p className="err" role="alert">{err}</p>}
+        </div>
+      </div>
+    </div>
   );
 }
 

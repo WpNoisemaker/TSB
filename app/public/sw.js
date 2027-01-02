@@ -6,7 +6,7 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/c/') || u.pathname.startsWith('/n/') || u.pathname.startsWith('/e/')) return; // never cache card pages or data
+  if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/c/') || u.pathname.startsWith('/n/') || u.pathname.startsWith('/s/') || u.pathname.startsWith('/e/')) return; // never cache card pages or data
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then((r) => { caches.open(CACHE).then((c) => c.put('/', r.clone())); return r; }).catch(() => caches.match('/')));
     return;
