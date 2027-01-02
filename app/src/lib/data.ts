@@ -272,7 +272,8 @@ export async function story(id: number): Promise<Story | null> {
 
 /** Business stories, newest first, with like counts and whether this member liked or saved each one. */
 export async function videos(): Promise<Video[]> {
-  if (!DEMO) return db.list<Video>('video_feed', { order: ['created_at', false], limit: 200 });
+  // ?2: the videos that ship with the app were made smaller, and phones keep the first copy for a week. Raise it when a file in public/stories changes.
+  if (!DEMO) return (await db.list<Video>('video_feed', { order: ['created_at', false], limit: 200 })).map((v) => ({ ...v, video_url: v.video_url.replace(/^(https:\/\/[^/]+\/stories\/[^?]+\.mp4)$/, '$1?2') }));
   const has = (table: string, id: number) => (demoStore[table] || []).some((r) => r.content_id === id);
   return (await db.list<Content & { likes?: number }>('content', { eq: { kind: 'video' }, order: ['created_at', false] }))
     .filter((c) => c.video_url && (c as { published?: boolean }).published !== false)

@@ -443,7 +443,7 @@ function VideoFile({ r, set, meta, sending }: { r: Row; set: (k: string, v: unkn
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(async () => { sending(true); try { set('image_url', await uploadStoryFile(f)); } finally { sending(false); } }); }} />
           </label>}
           {pct >= 0 && <div className="meter meter--gold" role="progressbar" aria-label="Upload" aria-valuenow={Math.round(pct * 100)}><i style={{ width: `${pct * 100}%` }} /></div>}
-          <p className="hint">MP4, upright (9:16), about two minutes, up to 50 MB. The cover and length fill in by themselves.</p>
+          <p className="hint">MP4, upright (9:16), about two minutes. Export at 720 × 1280 and aim for under 10 MB, so it plays smoothly on mobile data (50 MB at most). The cover and length fill in by themselves.</p>
           {note && <p className="hint">{note}</p>}
           {err && <p className="err" role="alert">{err}</p>}
         </div>
