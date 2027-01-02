@@ -167,7 +167,7 @@ The admin area is at **tsbcard.vercel.app/admin** (or **app.tsbcard.ng/admin** o
 The sign-in screen offers two ways in:
 
 - **Email + password** — for the owner. No inbox needed.
-- **Email me a code** — a 6-digit code emailed to you, for team members who have no password. The owner can use this too.
+- **Email me a code** — a code emailed to you, for team members who have no password. The owner can use this too.
 
 **Setting up your owner login (first time):**
 

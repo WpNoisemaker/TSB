@@ -113,6 +113,7 @@ export function EnterCode() {
   );
 }
 
+// The code's length (6 to 10 digits) is a Supabase setting, so the field takes any of them.
 export function SignIn() {
   const nav = useNavigate();
   const linkError = (useLocation().state as { linkError?: string } | null)?.linkError;
@@ -124,7 +125,7 @@ export function SignIn() {
     <div className="screen">
       <Bar title="Sign in" back="/" />
       <h1 className="h2" style={{ marginTop: 8 }}>{sent ? 'Check your email.' : 'Welcome back.'}</h1>
-      <p className="lede" style={{ margin: '10px 0 20px' }}>{sent ? `We sent a sign-in link and a 6-digit code to ${email}. Tap the link, or type the code here.` : 'Use the email from your order. Or scan one of your cards and enter the code from the packaging.'}</p>
+      <p className="lede" style={{ margin: '10px 0 20px' }}>{sent ? `We sent a sign-in link and a code to ${email}. Tap the link, or type the code here.` : 'Use the email from your order. Or scan one of your cards and enter the code from the packaging.'}</p>
       {!sent ? (
         <form onSubmit={(e) => { e.preventDefault(); run(async () => { await auth.sendCode(email.trim()); setSent(true); }); }}>
           <Field label="Email"><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -132,8 +133,8 @@ export function SignIn() {
         </form>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); run(async () => { await auth.verifyCode(email.trim(), code.trim()); nav('/', { replace: true }); }); }}>
-          <Field label="6-digit code"><input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></Field>
-          <button className="btn btn--fill btn--block" style={{ marginTop: 18 }} disabled={busy || code.length !== 6}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <Field label="Code from the email"><input className="input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))} /></Field>
+          <button className="btn btn--fill btn--block" style={{ marginTop: 18 }} disabled={busy || code.length < 6}>{busy ? 'Signing in…' : 'Sign in'}</button>
           <button type="button" className="btn btn--ghost btn--block" onClick={() => setSent(false)}>Use a different email</button>
         </form>
       )}

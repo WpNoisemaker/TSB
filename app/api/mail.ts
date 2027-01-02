@@ -1,7 +1,7 @@
 // Email in the app.
 //  send    (signed in) Pro sends as name@tsbcard.ng; Premium with a connected mailbox sends as you@yourdomain.
 //  mailbox (signed in, Premium) save and test your own mailbox (SMTP).
-//  signin  (public)    a branded sign-in email: a link to this app plus the 6-digit code.
+//  signin  (public)    a branded sign-in email: a link to this app plus the one-time code.
 //  inbound (webhook)   mail arriving at name@tsbcard.ng: kept in the app and forwarded to Gmail/Yahoo.
 import type { VercelRequest } from '@vercel/node';
 import nodemailer from 'nodemailer';
