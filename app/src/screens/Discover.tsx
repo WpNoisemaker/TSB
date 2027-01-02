@@ -1,10 +1,12 @@
-// G1–G6, H1, H4–H5: business news from tsbcard.ng, The Corner, sharing a story, and Community.
+// G1–G6, H1, H4–H5: the TSB Briefing from tsbcard.ng, business stories (video), business news from top sources, The Corner, sharing a story, and Community.
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate, } from 'react-router-dom';
-import { db, stories, story, WP_URL } from '../lib/data';
+import { db, news, stories, story, WP_URL } from '../lib/data';
 import type { Content, Episode, Post, Reply, Story } from '../lib/types';
 import { ago, dayMonth, longDate } from '../lib/format';
 import { share, openExternal } from '../lib/platform';
+import { NewsRow, NewsPage } from './News';
+import Stories, { StoryTiles } from './Stories';
 import { Bar, Empty, ErrorNote, Field, Icon, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
 
 export const ROOMS = ['Leadership', 'Hiring', 'Money', 'Sales', 'Work-life', 'Ask anything'];
@@ -12,6 +14,8 @@ export const ROOMS = ['Leadership', 'Hiring', 'Money', 'Sales', 'Work-life', 'As
 export default function Discover() {
   const { pathname } = useLocation();
   const m = (p: string) => matchPath(p, pathname);
+  if (m('/discover/stories/:id') || m('/discover/stories')) return <Stories />;
+  if (m('/discover/news')) return <NewsPage />;
   if (m('/discover/news/:id')) return <Read />;
   if (m('/discover/lesson/:id')) return <Lesson />;
   if (m('/discover/story/:id')) return <StorySeries />;
@@ -25,15 +29,17 @@ function Home() {
   const { data, error, reload } = useLoad(stories);
   const { data: posts } = useLoad(() => db.list<Post>('community_posts', { order: ['created_at', false], limit: 3 }));
   const { data: extra } = useLoad(() => db.list<Content>('content', { order: ['created_at', false], limit: 100 }));
+  const { data: top } = useLoad(() => news());
   const of = (k: Content['kind']) => (extra || []).filter((c) => c.kind === k);
   if (!data) return error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />;
-  const news = data.filter((s) => !s.corner);
+  const briefing = data.filter((s) => !s.corner);
   const corner = data.filter((s) => s.corner);
-  const [lead, ...rest] = news;
+  const [lead, ...rest] = briefing;
   return (
     <div className="screen">
       <div className="top"><h1 className="h1" style={{ fontSize: 30 }}>Discover</h1></div>
-      <p className="k">Morning briefing · {longDate()}</p>
+      <StoryTiles />
+      <p className="k" style={{ marginTop: 28 }}>Morning briefing · {longDate()}</p>
       {lead ? (
         <Link to={`/discover/news/${lead.id}`} style={{ display: 'block', marginTop: 12 }}>
           {lead.image ? <img className="cover" src={lead.image} alt="" /> : <div className="cover" />}
@@ -49,6 +55,14 @@ function Home() {
       <div className="list">
         {rest.slice(2, 5).map((s) => <StoryRow key={s.id} s={s} />)}
       </div>
+
+      {top && top.stories.length > 0 && (
+        <section className="sec">
+          <div className="sec__h"><span className="k">Business news · top sources</span><Link to="/discover/news">See all</Link></div>
+          <div className="list">{top.stories.slice(0, 5).map((s) => <NewsRow key={s.id} s={s} />)}</div>
+          <Link to="/discover/news" className="btn btn--block" style={{ marginTop: 12 }}>Open Business news</Link>
+        </section>
+      )}
 
       {of('lesson').length > 0 && (
         <section className="sec">
@@ -66,7 +80,7 @@ function Home() {
 
       {of('story').length > 0 && (
         <section className="sec">
-          <div className="sec__h"><span className="k">Stories</span></div>
+          <div className="sec__h"><span className="k">Story series</span></div>
           <div className="list">
             {of('story').slice(0, 3).map((st) => (
               <Link key={st.id} to={`/discover/story/${st.id}`}>
@@ -277,7 +291,8 @@ function PostView() {
 function NewPost() {
   const { me, toast } = useApp();
   const nav = useNavigate();
-  const [f, setF] = useState({ room: ROOMS[0], title: '', body: '', anon: false });
+  const about = (useLocation().state as { about?: string } | null)?.about; // from Discuss on a business story
+  const [f, setF] = useState({ room: ROOMS[0], title: about ? `Business story: ${about}`.slice(0, 140) : '', body: '', anon: false });
   const { busy, err, run } = useAction();
   return (
     <div className="screen">

@@ -13,11 +13,15 @@
       "destination": "/api/n?t=:token"
     },
     {
+      "source": "/s/:id",
+      "destination": "/api/n?v=:id"
+    },
+    {
       "source": "/e/:token",
       "destination": "/api/event?t=:token"
     },
     {
-      "source": "/((?!api/|assets/|icons/|sw.js|manifest.webmanifest|favicon|e/|c/|n/).*)",
+      "source": "/((?!api/|assets/|icons/|sw.js|manifest.webmanifest|favicon|e/|c/|n/|s/).*)",
       "destination": "/index.html"
     }
   ],

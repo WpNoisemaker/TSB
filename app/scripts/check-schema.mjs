@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 const db = new PGlite();
 await db.exec(`
   create role authenticated; create role anon;
+  alter default privileges in schema public grant all on tables to anon, authenticated; -- as Supabase does
   create schema auth; create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
-  create schema storage; create table storage.buckets (id text primary key, name text, public boolean);
+  create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (id serial, bucket_id text, name text);
   alter table storage.objects enable row level security;
   create function storage.foldername(text) returns text[] language sql as $$ select string_to_array($1, '/') $$;
@@ -43,5 +44,36 @@ await db.exec(`update profiles set therapy_minutes = 600 where id = '${u}'; inse
 await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', ${at(o.d, '14:30')})`);
 for (const [d, hm, why] of [[w.d, '19:00', 'not a weekly time'], [o.d, '15:00', 'not the dated time'], [off.d, '09:00', 'day off']]) {
   try { await db.exec(`insert into therapy_sessions (therapist, starts_at) values ('${v}', ${at(d, hm)})`); throw new Error('availability not enforced: ' + why); } catch (e) { if (!/isn’t open/.test(e.message)) throw e; }
+}
+// Business stories: the feed shows published videos only, with counts and your own like and save.
+await db.exec(`insert into content (kind, title, video_url, published) values ('video','Live','https://x/a.mp4',true),('video','Draft','https://x/b.mp4',false),('video','No file','',true)`);
+const live = (await db.query(`select id from content where title = 'Live'`)).rows[0].id;
+await db.exec(`insert into content_likes (owner, content_id) values ('${u}', ${live}), ('${v}', ${live}); insert into content_saves (owner, content_id) values ('${v}', ${live})`);
+const feed = (await db.query(`select title, likes, liked, saved from video_feed`)).rows;
+if (JSON.stringify(feed) !== JSON.stringify([{ title: 'Live', likes: 2, liked: true, saved: false }])) throw new Error('video feed wrong: ' + JSON.stringify(feed));
+// A member only sees and changes their own likes.
+await db.exec(`grant usage on schema public, auth to authenticated; grant all on content_likes to authenticated; set role authenticated`);
+const mine = (await db.query(`select count(*)::int n from content_likes`)).rows[0].n;
+await db.exec(`delete from content_likes`);
+let forged = false;
+try { await db.exec(`insert into content_likes (owner, content_id) values ('${v}', ${live})`); forged = true; } catch { /* blocked, as it should be */ }
+await db.exec(`reset role`);
+const left = (await db.query(`select count(*)::int n from content_likes`)).rows[0].n;
+if (mine !== 1 || left !== 1 || forged) throw new Error(`likes not private: ${mine} ${left} ${forged}`);
+// Only the server publishes: a signed-in member can't add, change or delete videos, through the table, the view or storage.
+await db.exec(`grant usage on schema storage, public, auth to authenticated, anon; grant all on storage.objects to authenticated, anon; grant usage on all sequences in schema storage to authenticated, anon;
+  drop policy if exists loose on storage.objects; create policy loose on storage.objects for all using (true) with check (true); -- even if someone adds a wide-open policy
+  insert into storage.objects (bucket_id, name) values ('stories', 'team.mp4')`);
+const state = async () => JSON.stringify((await db.query(`select (select jsonb_agg(c order by id) from content c) c, (select jsonb_agg(o order by id) from storage.objects o) o`)).rows);
+const was = await state();
+for (const role of ['authenticated', 'anon']) for (const q of [
+  `insert into content (kind, title, video_url) values ('video','Mine','https://x/c.mp4')`, `update content set title = 'Mine'`, `delete from content`,
+  `insert into video_feed (title, video_url) values ('Mine','https://x/c.mp4')`, `update video_feed set video_url = 'https://x/c.mp4'`, `delete from video_feed`,
+  `insert into storage.objects (bucket_id, name) values ('stories','mine.mp4')`, `update storage.objects set name = 'mine.mp4'`, `delete from storage.objects`,
+]) {
+  await db.exec(`set role ${role}`);
+  try { await db.exec(q); } catch { /* refused */ }
+  await db.exec(`reset role`);
+  if (await state() !== was) throw new Error(`${role} could change videos: ${q}`);
 }
 console.log('schema ok');

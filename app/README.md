@@ -42,11 +42,15 @@ Step-by-step, non-technical: [HOSTING.md](HOSTING.md).
 
 ## Admin
 
-`/admin` (for example tsbcard.vercel.app/admin) is where the TSB team runs the product: Overview, Users & cards (tier, pause, therapy time, pack status), Content (lessons, stories and episodes, roles, sponsored posts), Coins, Therapy, Community reports, Affiliates and payouts, and Team. Orders and prices stay in WordPress; Admin links to them.
+`/admin` (for example tsbcard.vercel.app/admin) is where the TSB team runs the product: Overview, Users & cards (tier, pause, therapy time, pack status), Content (business story videos, lessons, stories and episodes, roles, sponsored posts), Coins, Therapy, Community reports, Affiliates and payouts, and Team. Orders and prices stay in WordPress; Admin links to them.
 
 The owner is `OWNER_EMAIL`. The owner adds team members by email under Team and picks a role: **Admin** (everything but Team), **Content** (Content, Community), **Support** (Users & cards, Therapy, Community) or **Finance** (Coins, Affiliates). They sign in at `/admin` with an emailed code. The server checks the role on every call, and every change is listed under Team → Activity.
 
 ## Adding content
+
+**Business stories (videos):** Admin → Content → Video → Add. Choose an upright MP4 (9:16, H.264, up to 50 MB), and the cover and length fill in by themselves. Only the owner and admins can do this; the server, database and storage all refuse everyone else. Published videos show in Discover straight away, newest first; anyone with a shared link can watch at `/s/<id>`. Files live in the Supabase `stories` bucket, which `schema.sql` creates.
+
+**Business news** needs no work: `/api/site?a=news` reads the public RSS feeds listed in `server/news.ts`, groups headlines about the same event, and is cached for 10 minutes. We show the headline, a short summary, the feed's picture and a link; articles open on the publisher's site. Add or remove a source in that list.
 
 Lessons, stories, roles and partner messages live in Supabase → Table editor:
 
@@ -54,7 +58,7 @@ Lessons, stories, roles and partner messages live in Supabase → Table editor:
 - `episodes`: for a story, one row per episode (`story_id`, `n`, `title`, `body`). Episodes 1–2 are free, the rest 20 coins each.
 - `therapists`: add a psychologist's profile id with their weekly `slots` like `[{"day": 2, "start": "18:00"}]` (1 = Monday), and set `is_therapist` on their profile. Give a cardholder therapy time with `profiles.therapy_minutes` (per month).
 
-News and The Corner still come from WordPress posts.
+The TSB Briefing and The Corner still come from WordPress posts.
 
 ## How a card gets switched on
 
@@ -66,7 +70,7 @@ News and The Corner still come from WordPress posts.
 ## Map
 
 ```
-api/        Vercel functions: card (public page), activate, wp (from WordPress), me, mail, site, n (shared stories),
+api/        Vercel functions: card (public page), activate, wp (from WordPress), me, mail, site, n (shared articles and videos),
             event (invites), coins (Paystack), google (Calendar), cron (daily 7:30 job)
 server/     shared server code: signing, card links, the card page HTML, mail
 src/        the app: screens/ (Unlock, Today, Plan, Network, Card, Discover, Me, Private), ui/, lib/

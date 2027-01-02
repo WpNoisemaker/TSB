@@ -82,6 +82,9 @@ const content: Content[] = [
   { id: 4, kind: 'role', title: 'Head of Partnerships', summary: 'Grow brand partnerships across West Africa.', image_url: '', audio_url: '', link: 'https://tsbcard.ng', partner: '', meta: { org: 'Lumen', place: 'Lagos · Hybrid', type: 'Full time' }, created_at: ago(10) },
   { id: 5, kind: 'role', title: 'Fractional CFO', summary: 'Two days a week for a Series A company.', image_url: '', audio_url: '', link: 'https://tsbcard.ng', partner: '', meta: { org: 'Kola Labs', place: 'Abuja', type: 'Part time' }, created_at: ago(30) },
   { id: 6, kind: 'ad', title: 'Business accounts that open in a day', summary: 'Open a business account from your phone, with a relationship manager in Abuja.', image_url: '', audio_url: '', link: 'https://tsbcard.ng', partner: 'Partner bank', meta: { why: 'You’re on TSB Pro. Pro shows up to two labelled partner messages in Business news. Premium has none.' }, created_at: ago(5) },
+  // Placeholders until the team's own videos are published from Admin → Content → Video.
+  ...([['Founders', 'The first business story goes here'], ['Brands', 'The second business story goes here'], ['Money', 'The third business story goes here'], ['Comebacks', 'The fourth business story goes here'], ['Africa', 'The fifth business story goes here']] as const)
+    .map(([topic, title], i): Content => ({ id: 11 + i, kind: 'video', title, summary: 'This is a placeholder clip. The finished two-minute video, its title and this caption are added in Admin, and members see it here straight away.', image_url: `/demo/story-${i + 1}.jpg`, video_url: `/demo/story-${i + 1}.mp4`, audio_url: '', link: '', partner: '', meta: { topic, seconds: 12 }, created_at: ago(2 + i * 20) })),
 ];
 const episodes = [1, 2, 3, 4].map((n) => ({ id: 30 + n, story_id: 3, n, title: ['The order', 'Silence from Kano', 'The second invoice', 'Market day'][n - 1], body: [
   'The order came in on a Tuesday: four hundred metres of indigo adire, due in three weeks. Halima read it twice before she called her cousin.',
@@ -165,6 +168,6 @@ export const demoStore: Record<string, Record<string, unknown>[]> = {
   profiles: [profile], pages: [{ owner: DEMO_ID, content: page }], contacts, messages, bookings, tasks,
   notifications, coins, page_events: events, my_packs: packs, community_posts: posts, community_replies: replies,
   saved_posts: [], shares: [], reports: [], posts: [], replies: [],
-  events: tsbEvents, rsvps, content, episodes, unlocks: [], moods, journal: [], envelopes, goals, bills,
+  events: tsbEvents, rsvps, content, episodes, unlocks: [], content_likes: [], content_saves: [], moods, journal: [], envelopes, goals, bills,
   therapists, therapy_sessions: sessions, therapy_messages: therapyMessages, connections: [], push_subs: [],
 } as unknown as Record<string, Record<string, unknown>[]>;

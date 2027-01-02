@@ -16,8 +16,10 @@ const Plan = lazy(() => import('./screens/Plan'));
 const Private = lazy(() => import('./screens/Private'));
 const Admin = lazy(() => import('./screens/Admin'));
 
-const TOP = ['/', '/network', '/inbox', '/meetings', '/events', '/card', '/card/page', '/discover', '/community', '/me'];
-const isDark = (p: string) => (p.startsWith('/card') && !/^\/card\/(page|orders)/.test(p)) || p.startsWith('/me') || p.startsWith('/private') || p.startsWith('/money') || ['/approve', '/exchange', '/setup/live', '/setup/notify'].includes(p);
+// Business stories: full screen, black, with the bottom tabs, on every story's own link too.
+const isFeed = (p: string) => /^\/discover\/stories(\/|$)/.test(p);
+const TOP = ['/', '/network', '/inbox', '/meetings', '/events', '/card', '/card/page', '/discover', '/discover/news', '/community', '/me'];
+const isDark = (p: string) => (p.startsWith('/card') && !/^\/card\/(page|orders)/.test(p)) || isFeed(p) || p.startsWith('/me') || p.startsWith('/private') || p.startsWith('/money') || ['/approve', '/exchange', '/setup/live', '/setup/notify'].includes(p);
 
 export default function App() {
   const [session, setSession] = useState<'loading' | 'out' | 'in'>('loading');
@@ -76,7 +78,7 @@ export default function App() {
     );
   }
 
-  const top = TOP.includes(loc.pathname);
+  const top = TOP.includes(loc.pathname) || isFeed(loc.pathname);
   return (
     <AppCtx.Provider value={{ me, tier: me.tier, refreshMe, toast: show, unread, setUnread }}>
       <div className={`app app--tabs${dark ? ' dark' : ''}`}>
