@@ -111,7 +111,7 @@ Pro cardholders can't send as name@tsbcard.ng this way. That needs option B, whi
 
   Your real mailboxes keep working. Any `name@tsbcard.ng` that isn't a real mailbox goes to the app.
 
-Each cardholder sets their own forwarding to Gmail or Yahoo in the app under **Me → Email**. Premium cardholders can connect their own mailbox there instead.
+Each cardholder sets their own forwarding to Gmail or Yahoo in the app under **Me → Email**. Premium cardholders can connect their own email there instead: they type the address, then its password or a code we email them. Nobody is asked for server details. Gmail, Google Workspace, Outlook, Microsoft 365, Yahoo and iCloud addresses always use the code; their emails go out through TSB under the cardholder's name, and replies go to the cardholder's own inbox.
 
 ## 6. Connect the website
 

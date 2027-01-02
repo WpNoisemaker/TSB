@@ -68,7 +68,7 @@ function Hub() {
           ['/private', 'lock', 'Private space', 'Mood, journal and therapy. Kept apart from everything else'],
           ['/therapy', 'heart', 'Therapy', 'Book a private session with a licensed psychologist'],
           ['/money', 'wallet', 'Money', 'Spending envelopes, savings goal, bill reminders'],
-          ['/me/email', 'mail', 'Email', me.tier === 'premium' ? (me.mailbox ? me.mailbox.address : 'Connect your own mailbox') : `${me.email_handle}@tsbcard.ng`],
+          ['/me/email', 'mail', 'Email', me.tier === 'premium' ? (me.mailbox ? me.mailbox.address : 'Connect your own email') : `${me.email_handle}@tsbcard.ng`],
           ['/me/meetings', 'cal', 'Booking page', 'Hours, lengths, Meet and Zoom links'],
           ['/me/accounts', 'link', 'Connected accounts', 'Google Calendar and Meet, Zoom, WhatsApp'],
           ['/me/alerts', 'bell', 'Notifications', `Card visits ${me.notify.visits === 'off' ? 'off' : me.notify.visits} · briefing ${me.notify.briefing ? 'on' : 'off'}`],
@@ -124,11 +124,10 @@ function ProfileEdit() {
   );
 }
 
-/** Pro: name@tsbcard.ng, forwarded to Gmail/Yahoo. Premium: connect your own mailbox. */
+/** Pro: name@tsbcard.ng, forwarded to Gmail/Yahoo. Premium: connect your own email. */
 function Email() {
   const { me, refreshMe, toast } = useApp();
   const [fwd, setFwd] = useState(me.forward_to);
-  const [box, setBox] = useState({ address: me.mailbox?.address || '', host: me.mailbox?.host || '', port: String(me.mailbox?.port || 465), user: me.mailbox?.user || '', pass: '' });
   const { busy, err, run } = useAction();
   const address = `${me.email_handle}@tsbcard.ng`;
   return (
@@ -145,25 +144,80 @@ function Email() {
       ) : null}
 
       {me.tier === 'premium' ? (
-        <section className="sec">
-          <div className="sec__h"><span className="k">Your own mailbox</span></div>
-          <p className="small" style={{ margin: '10px 0 4px' }}>Use you@yourdomain.com in the app. Works with Google Workspace, Microsoft 365, Zoho or any mailbox with SMTP. For Google and Microsoft, use an app password.</p>
-          <Field label="Email address"><input className="input" type="email" value={box.address} onChange={(e) => setBox({ ...box, address: e.target.value })} /></Field>
-          <div className="grid2" style={{ gridTemplateColumns: '2fr 1fr', marginTop: 14 }}>
-            <Field label="SMTP server"><input className="input" placeholder="smtp.gmail.com" value={box.host} onChange={(e) => setBox({ ...box, host: e.target.value })} /></Field>
-            <Field label="Port"><input className="input" inputMode="numeric" value={box.port} onChange={(e) => setBox({ ...box, port: e.target.value })} /></Field>
-          </div>
-          <Field label="Username"><input className="input" value={box.user} onChange={(e) => setBox({ ...box, user: e.target.value })} /></Field>
-          <Field label="Password or app password"><input className="input" type="password" value={box.pass} onChange={(e) => setBox({ ...box, pass: e.target.value })} /></Field>
-          <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={busy} onClick={() => run(async () => { await server('mail?a=mailbox', { a: 'mailbox', ...box }); await refreshMe(); toast('Mailbox connected.'); })}>{busy ? 'Checking…' : me.mailbox ? 'Update mailbox' : 'Connect mailbox'}</button>
-          {me.mailbox && <button className="btn btn--ghost btn--block" onClick={() => run(async () => { await server('mail?a=mailbox', { a: 'mailbox', remove: '1' }); await refreshMe(); })}>Disconnect</button>}
-        </section>
+        <OwnEmail />
       ) : (
-        <p className="tiny" style={{ marginTop: 14 }}>On Premium you can connect your own domain instead. <Link className="u" to="/card/upgrade">See Premium</Link></p>
+        <p className="tiny" style={{ marginTop: 14 }}>On Premium you can use your own email address instead. <Link className="u" to="/card/upgrade">See Premium</Link></p>
       )}
       {err && <p className="err">{err}</p>}
       <p className="tiny" style={{ marginTop: 16 }}>TSB only shows conversations that started on your page or at your TSB address. It never reads the rest of your inbox.</p>
     </div>
+  );
+}
+
+/** Connect your own email: type the address, then its password or a code we email. The server works out the rest. */
+function OwnEmail() {
+  const { me, refreshMe, toast } = useApp();
+  const [step, setStep] = useState<'address' | 'password' | 'code'>('address');
+  const [address, setAddress] = useState('');
+  const [secret, setSecret] = useState('');
+  const [ticket, setTicket] = useState('');
+  const { busy, err, run, setErr } = useAction();
+  const call = <T,>(body: Record<string, string>) => server<T>('mail?a=mailbox', { a: 'mailbox', address: address.trim(), ...body });
+  const go = (s: typeof step) => { setSecret(''); setErr(''); setStep(s); };
+  const sendCode = async () => { setTicket((await call<{ ticket: string }>({ step: 'code' })).ticket); go('code'); };
+  const next = () => run(async () => {
+    if (step === 'address') {
+      const { way } = await call<{ way: 'password' | 'code' }>({ step: 'find' });
+      if (way === 'password') go('password'); else await sendCode();
+      return;
+    }
+    await call(step === 'password' ? { step, pass: secret } : { step: 'confirm', code: secret, ticket });
+    await refreshMe();
+    go('address');
+    toast('Email connected.');
+  });
+
+  if (me.mailbox) return (
+    <section className="sec">
+      <div className="sec__h"><span className="k">Your own email</span></div>
+      <div className="tile" style={{ marginTop: 10 }}>
+        <p className="h3" style={{ wordBreak: 'break-all' }}>{me.mailbox.address}</p>
+        <p className="small" style={{ marginTop: 6 }}>{me.mailbox.host ? 'Connected. Emails you write in the app go out from this address.' : 'Connected. Emails you write in the app carry your name, and replies go to this address.'}</p>
+        <button className="btn btn--sm" style={{ marginTop: 12 }} disabled={busy} onClick={() => run(async () => { await server('mail?a=mailbox', { a: 'mailbox', remove: '1' }); await refreshMe(); toast('Email disconnected.'); })}>Disconnect</button>
+      </div>
+      {err && <p className="err" role="alert">{err}</p>}
+    </section>
+  );
+
+  return (
+    <section className="sec">
+      <div className="sec__h"><span className="k">Your own email</span></div>
+      <form onSubmit={(e) => { e.preventDefault(); next(); }}>
+        {step === 'address' && (
+          <>
+            <p className="small" style={{ margin: '10px 0 4px' }}>Use the address your clients already know. Type it in and we’ll do the setup.</p>
+            <Field label="Email address"><input className="input" type="email" autoComplete="email" placeholder="you@yourdomain.com" value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+          </>
+        )}
+        {step === 'password' && (
+          <>
+            <input type="email" autoComplete="username" value={address} readOnly hidden />
+            <Field label={`Password for ${address.trim()}`} hint="The one you use to open this inbox. We store it encrypted and use it only to send your emails."><input key="password" className="input" type="password" autoComplete="current-password" autoFocus value={secret} onChange={(e) => setSecret(e.target.value)} /></Field>
+          </>
+        )}
+        {step === 'code' && (
+          <Field label="6-digit code" hint={`We sent it to ${address.trim()}. Check spam if you don’t see it.`}><input key="code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={secret} onChange={(e) => setSecret(e.target.value.replace(/\D/g, ''))} /></Field>
+        )}
+        <button className="btn btn--fill btn--block" style={{ marginTop: 16 }} disabled={busy || !(step === 'address' ? address.trim() : secret)}>{busy ? 'One moment…' : step === 'address' ? 'Continue' : 'Connect email'}</button>
+      </form>
+      {err && <p className="err" role="alert">{err}</p>}
+      {step !== 'address' && (
+        <>
+          <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => run(sendCode)}>{step === 'password' ? 'Use a code instead' : 'Send a new code'}</button>
+          <button className="btn btn--ghost btn--block" disabled={busy} onClick={() => go('address')}>Use a different email</button>
+        </>
+      )}
+    </section>
   );
 }
 

@@ -167,6 +167,13 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
   if (path.startsWith('google')) throw new Error('Demo: Google opens once the app is live.');
   if (path === 'me' && b.a === 'event-message') return { sent: demoStore.rsvps.filter((r) => r.event_id === b.event && r.answer !== 'no' && r.email).length };
   if (path === 'me' && b.a === 'exchange') return { name: 'Tobi Salami', role: 'Board advisor', tier: 'pro' };
+  if (path === 'mail?a=mailbox') {
+    const address = String(b.address || '');
+    if (b.step === 'find') return { way: /@(gmail|outlook|hotmail|yahoo|icloud)\./i.test(address) ? 'code' : 'password' };
+    if (b.step === 'code') return { ticket: 'demo' };
+    Object.assign(demoStore.profiles[0], { mailbox: b.remove ? null : { address, host: b.step === 'password' ? 'demo' : undefined } });
+    return { ok: true };
+  }
   if (path.startsWith('mail')) {
     if (b.a === 'send' || path.includes('send')) demoStore.messages.unshift({ id: uid(), owner: DEMO_ID, direction: 'out', from_name: 'Bello Habeeb Adeshina', from_email: 'bello@tsbcard.ng', to_email: b.to, subject: b.subject, body: b.body, source: 'mail', contact_id: b.contact_id || null, read_at: new Date().toISOString(), created_at: new Date().toISOString() });
     return { ok: true, address: b.address };

@@ -1,5 +1,5 @@
 // Sending email. The app's own emails go through Resend, or through an ordinary mailbox (SMTP_*, e.g. cPanel).
-// Pro: name@tsbcard.ng through Resend. Premium with a connected mailbox: their own SMTP.
+// Pro: name@tsbcard.ng through Resend. Premium with a connected mailbox: their own mail server (found by mailbox.ts).
 import nodemailer from 'nodemailer';
 import { env, decrypt, HttpError } from './lib.js';
 import { brandHtml, type Brand } from './brand.js';
@@ -14,6 +14,7 @@ export type Mail = {
   ics?: string;
 };
 
+/** No host: the address was confirmed with a code, so mail goes through TSB with replies to the address. */
 export type Mailbox = { address: string; host: string; port: number; user: string; pass_enc: string; name?: string };
 
 /** Can the app send its own emails? */
@@ -23,12 +24,15 @@ export async function send(m: Mail, mailbox?: Mailbox | null) {
   const html = m.brand ? brandHtml(m.brand) : undefined;
   if (mailbox?.host) {
     const t = nodemailer.createTransport({
-      host: mailbox.host, port: mailbox.port || 465, secure: (mailbox.port || 465) === 465,
+      host: mailbox.host, port: mailbox.port || 465, secure: (mailbox.port || 465) === 465, requireTLS: (mailbox.port || 465) !== 465,
       auth: { user: mailbox.user, pass: decrypt(mailbox.pass_enc) },
     });
     await t.sendMail({
       from: m.from || mailbox.address, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text, html,
       icalEvent: m.ics ? { method: 'REQUEST', content: m.ics } : undefined,
+    }).catch((e) => {
+      console.error('mailbox', e);
+      throw new HttpError(502, e?.code === 'EAUTH' ? 'Your email didn’t let us in. If its password changed, connect it again in Me → Email.' : 'The email could not be sent. Please try again.');
     });
     return;
   }
