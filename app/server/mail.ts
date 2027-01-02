@@ -2,6 +2,7 @@
 // Pro: name@tsbcard.ng through Resend. Premium with a connected mailbox: their own mail server (found by mailbox.ts).
 import nodemailer from 'nodemailer';
 import { env, decrypt, HttpError } from './lib.js';
+import { gmailSend } from './google.js';
 import { brandHtml, type Brand } from './brand.js';
 
 export type Mail = {
@@ -14,14 +15,21 @@ export type Mail = {
   ics?: string;
 };
 
-/** No host: the address was confirmed with a code, so mail goes through TSB with replies to the address. */
-export type Mailbox = { address: string; host: string; port: number; user: string; pass_enc: string; name?: string };
+/** via google: sent through their Gmail. Otherwise no host: the address was confirmed with a code, so mail goes through TSB with replies to the address. */
+export type Mailbox = { address: string; host: string; port: number; user: string; pass_enc: string; name?: string; via?: 'google'; token_enc?: string };
 
 /** Can the app send its own emails? */
 export const mailReady = () => !!(env.resendKey || (env.smtp.host && env.smtp.user && env.smtp.pass));
 
 export async function send(m: Mail, mailbox?: Mailbox | null) {
   const html = m.brand ? brandHtml(m.brand) : undefined;
+  if (mailbox?.via === 'google') {
+    const { message } = await nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' }).sendMail({
+      from: m.from || mailbox.address, to: m.to, replyTo: m.replyTo, subject: m.subject, text: m.text, html,
+      icalEvent: m.ics ? { method: 'REQUEST', content: m.ics } : undefined,
+    });
+    return gmailSend(mailbox.token_enc || '', message as Buffer);
+  }
   if (mailbox?.host) {
     const t = nodemailer.createTransport({
       host: mailbox.host, port: mailbox.port || 465, secure: (mailbox.port || 465) === 465, requireTLS: (mailbox.port || 465) !== 465,

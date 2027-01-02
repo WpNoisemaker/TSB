@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, matchPath } from 'react-router-dom';
 import { db, server, DEMO } from '../lib/data';
 import type { Booking, Contact, Message, Pack, Rsvp, Stage, TsbEvent } from '../lib/types';
-import { ago, dayMonth, initials, lagosToday, ordinal, time, weekday, firstName } from '../lib/format';
+import { viaTsb, ago, dayMonth, initials, lagosToday, ordinal, time, weekday, firstName } from '../lib/format';
 import { cardToken, parseVcf, share } from '../lib/platform';
 import { Bar, Empty, ErrorNote, Field, Icon, Seg, Sheet, Skeleton, useAction, useApp, useLoad } from '../ui/kit';
 import { Scanner } from '../ui/Scanner';
@@ -339,7 +339,7 @@ function Thread() {
             {m.contact_id ? <Link className="btn btn--sm" to={`/network/${m.contact_id}`}><Icon n="user" s={16} />In your Network</Link> : <span />}
           </div>
           <div className="tile" style={{ marginTop: 16 }}>
-            <p className="k">{me.mailbox && !me.mailbox.host ? 'Replies go to' : 'Reply from'} {from}</p>
+            <p className="k">{viaTsb(me) ? 'Replies go to' : 'Reply from'} {from}</p>
             <textarea className="input" style={{ marginTop: 8, minHeight: 110 }} placeholder="Write your reply…" value={reply} onChange={(e) => setReply(e.target.value)} />
             <button className="btn btn--fill btn--sm" style={{ marginTop: 10, marginLeft: 'auto' }} disabled={busy || !reply.trim()}
               onClick={() => run(async () => { await server('mail?a=send', { a: 'send', to: m.from_email, subject: m.subject.startsWith('Re:') ? m.subject : `Re: ${m.subject}`, body: reply, contact_id: m.contact_id }); nav('/inbox'); })}>
@@ -363,7 +363,7 @@ function Compose() {
   return (
     <div className="screen">
       <Bar title="New email" />
-      <p className="small">{me.mailbox && !me.mailbox.host ? `From ${me.name} via TSB. Replies go to ${from}` : `From ${from || '— set up your email in Me → Email'}`}</p>
+      <p className="small">{viaTsb(me) ? `From ${me.name} via TSB. Replies go to ${from}` : `From ${from || '— set up your email in Me → Email'}`}</p>
       <Field label="To"><input className="input" type="email" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
       <Field label="Subject"><input className="input" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
       <Field label="Message"><textarea className="input" style={{ minHeight: 200 }} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>

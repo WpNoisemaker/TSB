@@ -111,7 +111,7 @@ Pro cardholders can't send as name@tsbcard.ng this way. That needs option B, whi
 
   Your real mailboxes keep working. Any `name@tsbcard.ng` that isn't a real mailbox goes to the app.
 
-Each cardholder sets their own forwarding to Gmail or Yahoo in the app under **Me → Email**. Premium cardholders can connect their own email there instead: they type the address, then its password or a code we email them. Nobody is asked for server details. Gmail, Google Workspace, Outlook, Microsoft 365, Yahoo and iCloud addresses always use the code; their emails go out through TSB under the cardholder's name, and replies go to the cardholder's own inbox.
+Each cardholder sets their own forwarding to Gmail or Yahoo in the app under **Me → Email**. Premium cardholders can connect their own email there instead: they type the address, then its password or a code we email them. Nobody is asked for server details. Gmail, Google Workspace, Outlook, Microsoft 365, Yahoo and iCloud addresses always use the code; their emails go out through TSB under the cardholder's name, and replies go to the cardholder's own inbox. Turning on **Connect Gmail** (see Optional features) lets Google addresses send as themselves instead.
 
 ## 6. Connect the website
 
@@ -151,6 +151,23 @@ The bundles are 200, 1,100, 2,400 and 5,000 coins for ₦1,000, ₦5,000, ₦10,
 3. Copy the Client ID and Client secret into Vercel as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then redeploy.
 
 Cardholders connect under **Me → Connected accounts**. Until Google verifies the app, which takes a few weeks, only people you add as test users on the consent screen can connect. Add yourself first.
+
+**Connect Gmail (Premium members send from their own Gmail or Google company address)**
+
+It uses the same Google project and keys as Google Calendar above. If you haven't made them yet, do steps 1 and 3 above, and create the OAuth client with the same redirect URI.
+
+1. In Google Cloud Console, open **APIs & Services → Library**, search **Gmail API** and click **Enable**.
+2. Open **Google Auth Platform → Data Access → Add or remove scopes** and add `https://www.googleapis.com/auth/gmail.send`. Save. Add no other Gmail scope: this one can only send, and needs no paid security audit.
+3. Open **Audience**. While the status is *Testing*, add your own Gmail under **Test users**.
+4. In Vercel, add `GOOGLE_MAIL` = `on` and redeploy. Open **Me → Email** in the app on a Premium account, tap **Connect Gmail** and send yourself an email. In *Testing*, Google disconnects everyone after 7 days.
+5. Put this on your website's **Privacy** page, and make sure the home page links to it:
+
+   > If you connect Gmail, TSB stores your email address and an encrypted permission from Google that lets us send the emails you write in the TSB App. We can't read, search or delete anything in your Gmail. We never use Google data for advertising, sell it, or share it with anyone else. Disconnect under Me → Email, or at myaccount.google.com/permissions, at any time. TSB's use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements.
+
+6. In **Branding**, enter the app name, support email, home page `https://tsbcard.ng` and privacy page. Under authorized domains, add `tsbcard.ng` and `tsbcard.vercel.app`. Both must be verified in [Google Search Console](https://search.google.com/search-console) with the same Google account. For `tsbcard.vercel.app`, pick *URL prefix* and *HTML file*; that file goes in the `app/public` folder.
+7. In **Audience**, click **Publish app**, then submit for verification. Google asks why you need the permission ("Members send emails they write in the app from their own address") and for a short screen recording of connecting Gmail and sending an email.
+
+Until Google approves it, members see an "unverified app" warning and only 100 people can connect in total, so set `GOOGLE_MAIL` to `off` until then if you don't want members to see it. Members whose Gmail isn't connected keep using the emailed code.
 
 **Phone notifications**
 1. Notifications need two matching keys, called VAPID keys. On any computer with Node.js installed, open a terminal and run `npx web-push generate-vapid-keys`. It prints a Public Key and a Private Key. A developer can do this for you in a minute. Keep the private key secret like the others.

@@ -24,6 +24,7 @@ export const env = {
   paystackKey: process.env.PAYSTACK_SECRET_KEY || '',
   googleId: process.env.GOOGLE_CLIENT_ID || '',
   googleSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  googleMail: (process.env.GOOGLE_MAIL || '').trim().toLowerCase() === 'on', // the Connect Gmail button
   vapidPublic: process.env.VITE_VAPID_PUBLIC_KEY || '',
   vapidPrivate: process.env.VAPID_PRIVATE_KEY || '',
   cronSecret: process.env.CRON_SECRET || '',

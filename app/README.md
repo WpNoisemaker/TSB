@@ -35,6 +35,7 @@ node scripts/check-schema.mjs   # runs supabase/schema.sql in an in-memory Postg
 | `VITE_ADOBE_KIT` (optional) | Adobe Fonts kit for Halyard Display |
 | `PAYSTACK_SECRET_KEY` (optional) | Buying coins. Paystack → Settings → API Keys |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional) | Google Calendar + Meet for bookings |
+| `GOOGLE_MAIL` (optional) | `on` shows Connect Gmail (send only). Needs the two above, the Gmail API and the `gmail.send` scope |
 | `VITE_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (optional) | Phone notifications (`npx web-push generate-vapid-keys`) |
 | `CRON_SECRET` (optional) | Protects the daily 7:30 job (visit summary, bill reminders, briefing) |
 
@@ -71,7 +72,7 @@ The TSB Briefing and The Corner still come from WordPress posts.
 
 ```
 api/        Vercel functions: card (public page), activate, wp (from WordPress), me, mail, site, n (shared articles and videos),
-            event (invites), coins (Paystack), google (Calendar), cron (daily 7:30 job)
+            event (invites), coins (Paystack), google (Calendar, Connect Gmail), cron (daily 7:30 job)
 server/     shared server code: signing, card links, the card page HTML, mail
 src/        the app: screens/ (Unlock, Today, Plan, Network, Card, Discover, Me, Private), ui/, lib/
 supabase/   schema.sql (tables, row-level security, coins and community rules)

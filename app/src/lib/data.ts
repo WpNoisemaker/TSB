@@ -169,7 +169,8 @@ async function demoServer(path: string, b: Row): Promise<unknown> {
   if (path === 'me' && b.a === 'exchange') return { name: 'Tobi Salami', role: 'Board advisor', tier: 'pro' };
   if (path === 'mail?a=mailbox') {
     const address = String(b.address || '');
-    if (b.step === 'find') return { way: /@(gmail|outlook|hotmail|yahoo|icloud)\./i.test(address) ? 'code' : 'password' };
+    if (b.step === 'ways') return { gmail: true };
+    if (b.step === 'find') return { way: /@gmail\./i.test(address) ? 'google' : /@(outlook|hotmail|yahoo|icloud)\./i.test(address) ? 'code' : 'password' };
     if (b.step === 'code') return { ticket: 'demo' };
     Object.assign(demoStore.profiles[0], { mailbox: b.remove ? null : { address, host: b.step === 'password' ? 'demo' : undefined } });
     return { ok: true };
