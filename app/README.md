@@ -48,7 +48,7 @@ The owner is `OWNER_EMAIL`. The owner adds team members by email under Team and 
 
 ## Adding content
 
-**Business stories (videos):** Admin → Content → Video → Add. Choose an upright MP4 (9:16, H.264, up to 50 MB), and the cover and length fill in by themselves. Published videos show in Discover straight away, newest first; anyone with a shared link can watch at `/s/<id>`. Files live in the Supabase `stories` bucket, which `schema.sql` creates.
+**Business stories (videos):** Admin → Content → Video → Add. Choose an upright MP4 (9:16, H.264, up to 50 MB), and the cover and length fill in by themselves. Only the owner and admins can do this; the server, database and storage all refuse everyone else. Published videos show in Discover straight away, newest first; anyone with a shared link can watch at `/s/<id>`. Files live in the Supabase `stories` bucket, which `schema.sql` creates.
 
 **Business news** needs no work: `/api/site?a=news` reads the public RSS feeds listed in `server/news.ts`, groups headlines about the same event, and is cached for 10 minutes. We show the headline, a short summary, the feed's picture and a link; articles open on the publisher's site. Add or remove a source in that list.
 

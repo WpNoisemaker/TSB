@@ -81,6 +81,10 @@ export default handle(async (req: VercelRequest) => {
   const log = (action: string, target: string, detail: Record<string, unknown> = {}) =>
     db().from('admin_log').insert({ actor: me.email, action, target, detail }).then(() => undefined);
 
+  // Business story videos: the owner and admins only, not the Content role.
+  const videoAdmin = () => { if (me.role !== 'owner' && me.role !== 'admin') throw new HttpError(403, 'Only the owner and admins can add or change videos.'); };
+  const isVideo = async (id: unknown) => must(await db().from('content').select('kind').eq('id', Number(id)).maybeSingle())?.kind === 'video';
+
   switch (a) {
     case 'whoami':
       return { email: me.email, name: me.name, role: me.role, screens: ROLES[me.role], wpAdmin: `${env.wpUrl}/wp-admin/` };
@@ -169,6 +173,7 @@ export default handle(async (req: VercelRequest) => {
       const r = (b.row || {}) as Record<string, unknown>;
       const kind = String(r.kind);
       if (!['lesson', 'story', 'role', 'ad', 'video'].includes(kind)) throw new HttpError(400, 'Pick a type.');
+      if (kind === 'video' || (r.id && await isVideo(r.id))) videoAdmin();
       const title = clean(r.title, 200);
       if (!title) throw new HttpError(400, 'Add a title.');
       const row = {
@@ -187,6 +192,7 @@ export default handle(async (req: VercelRequest) => {
     }
     // A one-time link for the browser to send a video or cover straight to storage (Vercel's own limit is 4.5 MB).
     case 'video-upload': {
+      videoAdmin();
       const ext = ({ 'video/mp4': 'mp4', 'video/webm': 'webm', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[String(b.type)];
       if (!ext) throw new HttpError(400, 'Use an MP4 video.');
       const file = `${new Date().toISOString().slice(0, 10)}-${randomToken(10)}.${ext}`;
@@ -195,6 +201,7 @@ export default handle(async (req: VercelRequest) => {
       return { upload: data.signedUrl, url: db().storage.from('stories').getPublicUrl(file).data.publicUrl };
     }
     case 'content-delete': {
+      if (await isVideo(b.id)) videoAdmin();
       const gone = must(await db().from('content').delete().eq('id', Number(b.id)).select('*'));
       const files = (gone || []).flatMap((r) => [r.video_url, r.image_url]).map((u) => String(u || '').split('/storage/v1/object/public/stories/')[1]).filter(Boolean);
       if (files.length) await db().storage.from('stories').remove(files);

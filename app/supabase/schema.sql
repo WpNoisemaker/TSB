@@ -670,7 +670,8 @@ select c.id, c.title, c.summary, c.image_url, c.video_url, c.link, c.meta, c.cre
   exists (select 1 from content_saves s where s.content_id = c.id and s.owner = auth.uid()) as saved
 from content c
 where c.kind = 'video' and c.published and c.video_url <> '' and auth.uid() is not null;
-revoke all on video_feed from anon;
+-- Read only. Supabase grants members every right on a new view by default, and this one could pass changes through to content.
+revoke all on video_feed from anon, authenticated;
 grant select on video_feed to authenticated;
 
 -- Videos and covers. Anyone with the link can watch; only the server hands out upload links.
@@ -678,3 +679,13 @@ grant select on video_feed to authenticated;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('stories', 'stories', true, 52428800, array['video/mp4', 'video/webm', 'image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- Only TSB's owner and admins add videos, and only through the server (api/admin.ts checks the role).
+-- Members can't write to content, and can't put, change or delete files in `stories`, whatever other storage policies exist.
+revoke insert, update, delete, truncate on content from anon, authenticated;
+drop policy if exists "stories add: server only" on storage.objects;
+create policy "stories add: server only" on storage.objects as restrictive for insert to anon, authenticated with check (bucket_id <> 'stories');
+drop policy if exists "stories change: server only" on storage.objects;
+create policy "stories change: server only" on storage.objects as restrictive for update to anon, authenticated using (bucket_id <> 'stories') with check (bucket_id <> 'stories');
+drop policy if exists "stories delete: server only" on storage.objects;
+create policy "stories delete: server only" on storage.objects as restrictive for delete to anon, authenticated using (bucket_id <> 'stories');
