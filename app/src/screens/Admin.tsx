@@ -129,7 +129,7 @@ function Head({ title, sub, right }: { title: string; sub?: string; right?: Reac
 
 // ---------- Sign in ----------
 // The owner signs in with email + password. Team members, who may have no password,
-// can switch to a 6-digit email code instead. Either way the role is checked on the server.
+// can switch to an email code instead. Either way the role is checked on the server.
 function SignIn() {
   const linkError = (useLocation().state as { linkError?: string } | null)?.linkError;
   const [mode, setMode] = useState<'password' | 'code'>('password');
@@ -151,8 +151,8 @@ function SignIn() {
       <h1 className="h2" style={{ marginTop: 8 }}>Sign in</h1>
       <p className="small" style={{ margin: '10px 0 24px' }}>
         {mode === 'password' ? 'Sign in with your email and password.'
-          : sent ? `We sent a 6-digit code to ${email}.`
-          : 'We’ll email you a 6-digit code.'}
+          : sent ? `We sent a code to ${email}.`
+          : 'We’ll email you a code.'}
       </p>
       {mode === 'password'
         ? <>
@@ -161,7 +161,7 @@ function SignIn() {
           </>
         : !sent
           ? <Field label="Email"><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-          : <Field label="Code"><input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></Field>}
+          : <Field label="Code"><input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))} /></Field>}
       {(err || (!sent && linkError)) && <p className="err" role="alert">{err || linkError}</p>}
       <button className="btn btn--fill btn--block" style={{ marginTop: 20 }} disabled={busy}>{busy ? 'One moment' : mode === 'code' && !sent ? 'Email me a code' : 'Sign in'}</button>
       {mode === 'password'
