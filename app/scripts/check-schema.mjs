@@ -1,6 +1,6 @@
 // Runs supabase/schema.sql in an in-memory Postgres (PGlite) with stubs for Supabase's auth/storage.
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 const db = new PGlite();
 await db.exec(`
   create role authenticated; create role anon;
@@ -15,6 +15,11 @@ await db.exec(`
 const sql = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8').replace(/create extension[^;]+;/, '');
 await db.exec(sql);
 await db.exec(sql); // must be re-runnable
+// The first five stories are added once, and each file they point at ships with the app.
+const seeded = (await db.query(`select video_url, image_url from content where kind = 'video' and published`)).rows;
+if (seeded.length !== 5) throw new Error('starter videos: ' + seeded.length);
+for (const f of seeded.flatMap(Object.values)) if (!existsSync(new URL('../public' + new URL(f).pathname, import.meta.url))) throw new Error('missing file ' + f);
+await db.exec(`delete from content`);
 const u = '11111111-1111-1111-1111-111111111111', v = '22222222-2222-2222-2222-222222222222';
 await db.exec(`insert into auth.users values ('${u}'),('${v}');
 insert into profiles (id, name, tier, pseudonym) values ('${u}','Bello Habeeb Adeshina','pro','Quiet Falcon 82'),('${v}','Ada','premium','Amber Heron 14');
@@ -60,6 +65,11 @@ try { await db.exec(`insert into content_likes (owner, content_id) values ('${v}
 await db.exec(`reset role`);
 const left = (await db.query(`select count(*)::int n from content_likes`)).rows[0].n;
 if (mine !== 1 || left !== 1 || forged) throw new Error(`likes not private: ${mine} ${left} ${forged}`);
+// News posted by hand: members read published posts, not drafts.
+await db.exec(`insert into content (kind, title, body, published) values ('news','Out','Text',true),('news','Not yet','Text',false); grant usage on schema public, auth to authenticated; set role authenticated`);
+const posts = (await db.query(`select title from content where kind = 'news'`)).rows;
+await db.exec(`reset role`);
+if (JSON.stringify(posts) !== '[{"title":"Out"}]') throw new Error('news posts wrong: ' + JSON.stringify(posts));
 // Only the server publishes: a signed-in member can't add, change or delete videos, through the table, the view or storage.
 await db.exec(`grant usage on schema storage, public, auth to authenticated, anon; grant all on storage.objects to authenticated, anon; grant usage on all sequences in schema storage to authenticated, anon;
   drop policy if exists loose on storage.objects; create policy loose on storage.objects for all using (true) with check (true); -- even if someone adds a wide-open policy

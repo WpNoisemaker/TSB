@@ -18,12 +18,12 @@ const SCREENS: Record<string, [string, string]> = {
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', admin: 'Admin', content: 'Content', support: 'Support', finance: 'Finance' };
 const ROLE_HELP: Record<string, string> = {
   admin: 'Everything except Team',
-  content: 'Content (not videos) and Community',
+  content: 'Content (videos included) and Community',
   support: 'Users & cards, Therapy and Community',
   finance: 'Coins and Affiliates',
 };
 const PACK_STATUSES = ['ordered', 'proof', 'approved', 'printing', 'shipped', 'delivered', 'active', 'cancelled'];
-const KINDS: [string, string][] = [['video', 'Video'], ['lesson', 'Lesson'], ['story', 'Story'], ['role', 'Role'], ['ad', 'Sponsored']];
+const KINDS: [string, string][] = [['video', 'Video'], ['news', 'News'], ['lesson', 'Lesson'], ['story', 'Story'], ['role', 'Role'], ['ad', 'Sponsored']];
 const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** 'YYYY-MM-DD' as 'Fri 12 Dec'. */
 const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
@@ -102,7 +102,7 @@ export default function Admin() {
           <Route path="overview" element={<Overview />} />
           {can('users') && <Route path="users" element={<Users />} />}
           {can('users') && <Route path="users/:id" element={<UserDetail toast={show} />} />}
-          {can('content') && <Route path="content" element={<Content toast={show} videos={me.role === 'owner' || me.role === 'admin'} />} />}
+          {can('content') && <Route path="content" element={<Content toast={show} />} />}
           {can('coins') && <Route path="coins" element={<Coins toast={show} />} />}
           {can('therapy') && <Route path="therapy" element={<Therapy toast={show} />} />}
           {can('community') && <Route path="community" element={<Community toast={show} />} />}
@@ -296,10 +296,10 @@ function UserDetail({ toast }: Toast) {
 }
 
 // ---------- Content: business story videos, lessons, stories, roles, sponsored ----------
-const blank = (kind = 'video'): Row => ({ kind, title: '', summary: '', image_url: '', audio_url: '', link: '', partner: '', published: true, meta: {} });
+const blank = (kind = 'video'): Row => ({ kind, title: '', summary: '', image_url: '', audio_url: '', link: '', partner: '', body: '', published: true, meta: {} });
 
-function Content({ toast, videos }: Toast & { videos: boolean }) {
-  const [kind, setKind] = useState(videos ? 'video' : 'lesson');
+function Content({ toast }: Toast) {
+  const [kind, setKind] = useState('video');
   const [edit, setEdit] = useState<Row | null>(null);
   const [eps, setEps] = useState<Row | null>(null);
   const { data, error, reload } = useLoad(() => api('content'));
@@ -307,7 +307,7 @@ function Content({ toast, videos }: Toast & { videos: boolean }) {
   return (
     <>
       <Head title="Content" sub="What members see in Discover. Sponsored posts show to Pro only." right={<button className="btn btn--sm btn--fill" onClick={() => setEdit(blank(kind))}><Icon n="plus" s={16} />Add</button>} />
-      <Seg value={kind} options={videos ? KINDS : KINDS.filter(([k]) => k !== 'video')} onChange={setKind} />
+      <div className="chips" role="group" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} className="chip" aria-pressed={k === kind} onClick={() => setKind(k)}>{l}</button>)}</div>
       {error && <ErrorNote error={error} retry={reload} />}
       {!data && !error && <Skeleton />}
       {data && (rows.length ? (
@@ -344,6 +344,12 @@ function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () =>
           <Field label="Topic" hint="One or two words above the title, like Founders or Money."><input maxLength={24} value={r.meta?.topic || ''} onChange={(e) => meta('topic', e.target.value)} /></Field>
           <VideoFile r={r} set={set} meta={meta} sending={setSending} />
         </>}
+        {r.kind === 'news' && <>
+          <Field label="Article" hint="Members read it in the app. Leave it empty to send them straight to the source link."><textarea rows={10} value={r.body || ''} onChange={(e) => set('body', e.target.value)} /></Field>
+          <Field label="Topic"><select value={r.meta?.topic || ''} onChange={(e) => meta('topic', e.target.value)}><option value="">Top stories only</option>{['Nigeria', 'Africa', 'World', 'Markets', 'Tech'].map((t) => <option key={t}>{t}</option>)}</select></Field>
+          <Field label="Source name (optional)" hint="Shown above the headline. Leave it empty to show TSB."><input maxLength={60} value={r.partner} onChange={(e) => set('partner', e.target.value)} /></Field>
+          <PictureFile r={r} set={set} sending={setSending} />
+        </>}
         <Field label={r.kind === 'video' ? 'Cover link' : 'Image link'} hint={r.kind === 'video' ? 'Filled in from the video. Paste another https:// link to change it.' : 'A https:// link to the picture.'}><input value={r.image_url} onChange={(e) => set('image_url', e.target.value)} /></Field>
         {r.kind === 'lesson' && <>
           <Field label="Audio link"><input value={r.audio_url} onChange={(e) => set('audio_url', e.target.value)} /></Field>
@@ -359,7 +365,8 @@ function ContentEditor({ row, close, saved, episodes }: { row: Row; close: () =>
           <Field label="Partner"><input value={r.partner} onChange={(e) => set('partner', e.target.value)} /></Field>
           <Field label="Why members see this" hint="Shown under “Why am I seeing this?”"><input value={r.meta?.why || ''} onChange={(e) => meta('why', e.target.value)} /></Field>
         </>}
-        {r.kind !== 'lesson' && <Field label={r.kind === 'video' ? 'Read more link (optional)' : 'Link'}><input value={r.link} onChange={(e) => set('link', e.target.value)} /></Field>}
+        {r.kind !== 'lesson' && <Field label={r.kind === 'video' ? 'Read more link (optional)' : r.kind === 'news' ? 'Source link' : 'Link'}><input value={r.link} onChange={(e) => set('link', e.target.value)} /></Field>}
+        {r.kind === 'news' && <div className="pill-row"><span style={{ flex: 1 }}>Keep at the top of Business news</span><Switch on={!!r.meta?.pin} label="Keep at the top of Business news" onChange={(v) => meta('pin', v)} /></div>}
         <div className="pill-row"><span style={{ flex: 1 }}>Published</span><Switch on={r.published !== false} label="Published" onChange={(v) => set('published', v)} /></div>
       </div>
       {err && <p className="err" role="alert">{err}</p>}
@@ -391,6 +398,19 @@ function readVideo(file: File) {
     };
     v.src = url;
   });
+}
+
+function PictureFile({ r, set, sending }: { r: Row; set: (k: string, v: unknown) => void; sending: (b: boolean) => void }) {
+  const { busy, err, run } = useAction();
+  const pick = (f?: File) => f && run(async () => { sending(true); try { set('image_url', await uploadStoryFile(f)); } finally { sending(false); } });
+  return (
+    <div className="field vid">
+      {r.image_url && <img src={r.image_url} alt="" style={{ width: 108, aspectRatio: '4 / 3', objectFit: 'cover' }} />}
+      <div><label className="btn btn--sm" style={{ position: 'relative' }}>{busy ? 'Uploading' : r.image_url ? 'Replace picture' : 'Choose picture'}
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>{err && <p className="err" role="alert">{err}</p>}</div>
+    </div>
+  );
 }
 
 function VideoFile({ r, set, meta, sending }: { r: Row; set: (k: string, v: unknown) => void; meta: (k: string, v: unknown) => void; sending: (b: boolean) => void }) {

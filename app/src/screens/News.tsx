@@ -1,9 +1,10 @@
 // Business news from top sources: one row per story, with every outlet covering it behind "Full coverage".
-// Articles open on the publisher's own site.
+// Articles open on the publisher's own site; the TSB team's own posts open here.
 import { useState } from 'react';
-import { news } from '../lib/data';
+import { Link, useLocation } from 'react-router-dom';
+import { news, newsPost } from '../lib/data';
 import type { NewsStory } from '../lib/types';
-import { ago } from '../lib/format';
+import { ago, dayMonth } from '../lib/format';
 import { Bar, Empty, ErrorNote, Icon, Sheet, Skeleton, useLoad } from '../ui/kit';
 
 const TOPICS = ['Top', 'Nigeria', 'Africa', 'World', 'Markets', 'Tech'];
@@ -18,17 +19,19 @@ const Meta = ({ s }: { s: { source: string; date: string } }) => <span className
 
 export function NewsRow({ s, lead }: { s: NewsStory; lead?: boolean }) {
   const [open, setOpen] = useState(false);
+  const inside = <>
+    {lead && <Pic src={s.image} cls="cover" />}
+    <span className="list__main">
+      <Meta s={s} />
+      <span className={lead ? 'h2 nw__t' : 'list__t nw__t'}>{s.title}</span>
+      {lead && s.summary && <span className="small nw__sum">{s.summary}</span>}
+    </span>
+    {!lead && <Pic src={s.image} cls="thumb" />}
+  </>;
   return (
     <article className={lead ? 'nw nw--lead' : 'nw'}>
-      <a className="nw__a" href={s.link} target="_blank" rel="noopener noreferrer">
-        {lead && <Pic src={s.image} cls="cover" />}
-        <span className="list__main">
-          <Meta s={s} />
-          <span className={lead ? 'h2 nw__t' : 'list__t nw__t'}>{s.title}</span>
-          {lead && s.summary && <span className="small nw__sum">{s.summary}</span>}
-        </span>
-        {!lead && <Pic src={s.image} cls="thumb" />}
-      </a>
+      {s.post ? <Link className="nw__a" to={`/discover/news/post/${s.post}`}>{inside}</Link>
+        : <a className="nw__a" href={s.link} target="_blank" rel="noopener noreferrer">{inside}</a>}
       {s.more.length > 0 && (
         <button className="nw__more" onClick={() => setOpen(true)}>
           <Icon n="news" s={16} /><span>Full coverage · {s.more.length + 1} sources</span><Icon n="chev" s={14} />
@@ -73,8 +76,28 @@ export function NewsPage() {
         <div className="nw__list">{list.slice(0, max).map((s, i) => <NewsRow key={s.id} s={s} lead={!find && i === 0 && !!s.image} />)}</div>
         {!list.length && <Empty title={find ? `Nothing on “${q.trim()}” right now.` : `No ${topic} stories right now.`}><button className="btn" onClick={() => { setQ(''); setTopic('Top'); }}>Show top stories</button></Empty>}
         {list.length > max && <button className="btn btn--block" style={{ marginTop: 16 }} onClick={() => setMax(max + LATEST)}>Show more</button>}
-        <p className="tiny" style={{ marginTop: 16 }}>From {data.sources.join(', ')}. Updated {ago(data.updated)}. Articles open on the publisher’s site, and some need a subscription.</p>
+        <p className="tiny" style={{ marginTop: 16 }}>From {[...data.sources, 'the TSB team'].join(', ')}. Updated {ago(data.updated)}. Articles open on the publisher’s site, and some need a subscription.</p>
       </>}
+    </div>
+  );
+}
+
+/** An article the TSB team posted. Plain text: a blank line starts a new paragraph. */
+export function NewsPost() {
+  const id = Number(useLocation().pathname.split('/')[4]);
+  const { data, error, reload } = useLoad(async () => ({ post: await newsPost(id) }), [id]);
+  if (!data) return <><Bar back="/discover/news" />{error ? <ErrorNote error={error} retry={reload} /> : <Skeleton />}</>;
+  const p = data.post;
+  if (!p) return <><Bar back="/discover/news" /><Empty title="This article isn’t available." /></>;
+  return (
+    <div className="screen">
+      <Bar back="/discover/news" />
+      <p className="k">{[p.partner || 'TSB', p.meta.topic, dayMonth(p.created_at)].filter(Boolean).join(' · ')}</p>
+      <h1 className="h1" style={{ margin: '8px 0 12px', overflowWrap: 'anywhere' }}>{p.title}</h1>
+      {p.summary && <p className="lede" style={{ marginBottom: 16 }}>{p.summary}</p>}
+      <Pic src={p.image_url} cls="cover" />
+      <div className="article" style={{ marginTop: 18, overflowWrap: 'anywhere' }}>{(p.body || '').split(/\n\s*\n/).map((t, i) => <p key={i} style={{ whiteSpace: 'pre-wrap' }}>{t}</p>)}</div>
+      {/^https:\/\//.test(p.link) && <a className="btn btn--block" href={p.link} target="_blank" rel="noopener noreferrer">Read the source</a>}
     </div>
   );
 }

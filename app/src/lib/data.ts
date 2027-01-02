@@ -3,7 +3,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
 import { demoAdmin } from './demoAdmin';
-import type { Catalog, Content, News, Story, Video } from './types';
+import type { Catalog, Content, News, NewsStory, Story, Video } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -280,9 +280,13 @@ export async function videos(): Promise<Video[]> {
 export const mark = (table: 'content_likes' | 'content_saves', content_id: number, on: boolean) =>
   on ? db.upsert(table, { content_id }) : db.remove(table, { content_id });
 
-/** Business news from top sources, grouped by story. Kept for five minutes so moving around the app doesn't refetch. */
+/** News the team posted by hand. Newest first. */
+const newsPosts = async () => (await db.list<Content>('content', { eq: { kind: 'news' }, order: ['created_at', false], limit: 30 })).filter((c) => c.published !== false);
+const asStory = (c: Content): NewsStory => ({ id: `tsb-${c.id}`, source: c.partner || 'TSB', title: c.title, link: c.link, date: c.created_at, summary: c.summary, image: c.image_url, topics: c.meta.topic ? [c.meta.topic] : [], more: [], post: c.body ? c.id : undefined });
+
+/** Headlines fetched from top sources. Kept for five minutes so moving around the app doesn't refetch. */
 let newsCache: { at: number; data: News } | null = null;
-export async function news(fresh = false): Promise<News> {
+async function headlines(fresh: boolean): Promise<News> {
   if (!fresh && newsCache && Date.now() - newsCache.at < 300000) return newsCache.data;
   let data: News;
   if (DEMO) data = (await import('./demoNews.json')).default; // real headlines, saved when this was built
@@ -295,8 +299,19 @@ export async function news(fresh = false): Promise<News> {
   newsCache = { at: Date.now(), data };
   return data;
 }
+/** Business news: pinned posts, then the team's posts from the last day, then fetched headlines, then older posts. Either half works without the other. */
+export async function news(fresh = false): Promise<News> {
+  const [auto, mine] = await Promise.allSettled([headlines(fresh), newsPosts()]);
+  const posts = mine.status === 'fulfilled' ? mine.value : [];
+  if (auto.status === 'rejected' && !posts.length) throw auto.reason;
+  const got = auto.status === 'fulfilled' ? auto.value : { updated: new Date().toISOString(), sources: [], stories: [] };
+  const today = (c: Content) => Date.now() - Date.parse(c.created_at) < 864e5;
+  const pinned = posts.filter((c) => c.meta.pin), rest = posts.filter((c) => !c.meta.pin);
+  return { ...got, stories: [...[...pinned, ...rest.filter(today)].map(asStory), ...got.stories, ...rest.filter((c) => !today(c)).map(asStory)] };
+}
+export const newsPost = (id: number) => db.one<Content>('content', { id, kind: 'news' });
 
-/** Team only: send a video or cover straight to storage with a one-time link, reporting progress from 0 to 1. */
+/** Team only: send a video or picture straight to storage with a one-time link, reporting progress from 0 to 1. */
 export async function uploadStoryFile(file: Blob, onProgress: (p: number) => void = () => {}): Promise<string> {
   if (DEMO) { onProgress(1); return URL.createObjectURL(file); }
   const { upload, url: publicUrl } = await server<{ upload: string; url: string }>('admin', { a: 'video-upload', type: file.type });

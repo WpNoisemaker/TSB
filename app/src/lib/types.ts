@@ -55,11 +55,11 @@ export type Catalog = {
 
 export type TsbEvent = { id: string; token: string; title: string; starts_at: string; place: string; details: string; created_at: string };
 export type Rsvp = { id: string; event_id: string; name: string; email: string; answer: 'yes' | 'no' | 'maybe'; created_at: string };
-export type Content = { id: number; kind: 'lesson' | 'story' | 'role' | 'ad' | 'video'; title: string; summary: string; image_url: string; audio_url: string; link: string; partner: string; meta: { chapters?: { t: string; at: number }[]; org?: string; place?: string; type?: string; minutes?: number; why?: string; topic?: string; seconds?: number }; video_url?: string; created_at: string };
+export type Content = { id: number; kind: 'lesson' | 'story' | 'role' | 'ad' | 'video' | 'news'; title: string; summary: string; image_url: string; audio_url: string; link: string; partner: string; meta: { chapters?: { t: string; at: number }[]; org?: string; place?: string; type?: string; minutes?: number; why?: string; topic?: string; seconds?: number; pin?: boolean }; video_url?: string; body?: string; published?: boolean; created_at: string };
 /** A business story video as the signed-in member sees it (the video_feed view). */
 export type Video = { id: number; title: string; summary: string; image_url: string; video_url: string; link: string; meta: { topic?: string; seconds?: number }; created_at: string; likes: number; liked: boolean; saved: boolean };
 export type NewsItem = { source: string; title: string; link: string; date: string };
-export type NewsStory = NewsItem & { id: string; summary: string; image: string; topics: string[]; more: NewsItem[] };
+export type NewsStory = NewsItem & { id: string; summary: string; image: string; topics: string[]; more: NewsItem[]; post?: number }; // post: an article written by the TSB team, read in the app
 export type News = { updated: string; sources: string[]; stories: NewsStory[] };
 export type Episode = { id: number; story_id: number; n: number; title: string };
 export type Mood = { day: string; score: number };

@@ -81,10 +81,6 @@ export default handle(async (req: VercelRequest) => {
   const log = (action: string, target: string, detail: Record<string, unknown> = {}) =>
     db().from('admin_log').insert({ actor: me.email, action, target, detail }).then(() => undefined);
 
-  // Business story videos: the owner and admins only, not the Content role.
-  const videoAdmin = () => { if (me.role !== 'owner' && me.role !== 'admin') throw new HttpError(403, 'Only the owner and admins can add or change videos.'); };
-  const isVideo = async (id: unknown) => must(await db().from('content').select('kind').eq('id', Number(id)).maybeSingle())?.kind === 'video';
-
   switch (a) {
     case 'whoami':
       return { email: me.email, name: me.name, role: me.role, screens: ROLES[me.role], wpAdmin: `${env.wpUrl}/wp-admin/` };
@@ -172,17 +168,19 @@ export default handle(async (req: VercelRequest) => {
     case 'content-save': {
       const r = (b.row || {}) as Record<string, unknown>;
       const kind = String(r.kind);
-      if (!['lesson', 'story', 'role', 'ad', 'video'].includes(kind)) throw new HttpError(400, 'Pick a type.');
-      if (kind === 'video' || (r.id && await isVideo(r.id))) videoAdmin();
+      if (!['lesson', 'story', 'role', 'ad', 'video', 'news'].includes(kind)) throw new HttpError(400, 'Pick a type.');
       const title = clean(r.title, 200);
       if (!title) throw new HttpError(400, 'Add a title.');
       const row = {
         kind, title, summary: clean(r.summary, 2000), image_url: clean(r.image_url, 500), audio_url: clean(r.audio_url, 500),
         link: clean(r.link, 500), partner: clean(r.partner, 120), published: r.published !== false,
         meta: typeof r.meta === 'object' && r.meta ? r.meta : {},
-        // Only sent for videos, so the other kinds keep working until the latest schema.sql has been run.
+        // Only sent for videos and news, so the other kinds keep working until the latest schema.sql has been run.
         ...(kind === 'video' ? { video_url: clean(r.video_url, 500) } : {}),
+        ...(kind === 'news' ? { body: clean(r.body, 60000) } : {}),
       };
+      if (kind === 'news' && row.link && !/^https:\/\//.test(row.link)) throw new HttpError(400, 'The source link should start with https://');
+      if (kind === 'news' && row.published && !row.body && !row.link) throw new HttpError(400, 'Write the article or add a link to it, or switch Published off to keep a draft.');
       if (kind === 'video' && row.published && !/^https:\/\//.test(row.video_url || '')) throw new HttpError(400, 'Add the video first, or switch Published off to keep a draft.');
       const saved = r.id
         ? must(await db().from('content').update(row).eq('id', Number(r.id)).select('*').single())
@@ -192,7 +190,6 @@ export default handle(async (req: VercelRequest) => {
     }
     // A one-time link for the browser to send a video or cover straight to storage (Vercel's own limit is 4.5 MB).
     case 'video-upload': {
-      videoAdmin();
       const ext = ({ 'video/mp4': 'mp4', 'video/webm': 'webm', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[String(b.type)];
       if (!ext) throw new HttpError(400, 'Use an MP4 video.');
       const file = `${new Date().toISOString().slice(0, 10)}-${randomToken(10)}.${ext}`;
@@ -201,7 +198,6 @@ export default handle(async (req: VercelRequest) => {
       return { upload: data.signedUrl, url: db().storage.from('stories').getPublicUrl(file).data.publicUrl };
     }
     case 'content-delete': {
-      if (await isVideo(b.id)) videoAdmin();
       const gone = must(await db().from('content').delete().eq('id', Number(b.id)).select('*'));
       const files = (gone || []).flatMap((r) => [r.video_url, r.image_url]).map((u) => String(u || '').split('/storage/v1/object/public/stories/')[1]).filter(Boolean);
       if (files.length) await db().storage.from('stories').remove(files);
