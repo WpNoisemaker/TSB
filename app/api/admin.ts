@@ -345,10 +345,10 @@ export default handle(async (req: VercelRequest) => {
       await send({
         to: email,
         subject: 'You’ve been added to the TSB team',
-        text: `Hello${name ? ' ' + name : ''},\n\nYou now have ${role} access to TSB Admin.\n\nOpen ${env.appUrl}/admin and sign in with this email address. We’ll email you a 6-digit code.\n\nTSB Card`,
+        text: `Hello${name ? ' ' + name : ''},\n\nYou now have ${role} access to TSB Admin.\n\nOpen ${env.appUrl}/admin and sign in with this email address. We’ll email you a code.\n\nTSB Card`,
         brand: {
           title: 'You’re on the TSB team',
-          body: `Hello${name ? ' ' + name : ''},\n\nYou now have ${role} access to TSB Admin. Sign in with this email address and we’ll email you a 6-digit code.`,
+          body: `Hello${name ? ' ' + name : ''},\n\nYou now have ${role} access to TSB Admin. Sign in with this email address and we’ll email you a code.`,
           button: { label: 'Open TSB Admin', url: `${env.appUrl}/admin` },
         },
       }).catch((e) => console.error('team mail', e));
