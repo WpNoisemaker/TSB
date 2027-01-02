@@ -438,7 +438,7 @@ textarea.input { min-height: 120px; resize: vertical; line-height: 1.5; }
 .st__sum { margin-top: 8px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.86); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .st__sum--open { display: block; max-height: 34dvh; overflow-y: auto; pointer-events: auto; }
 .st__cred { margin-top: 10px; font-size: 12px; overflow-wrap: anywhere; }
-.st__cred a { color: inherit; }
+.st__cred a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .st__links { display: flex; gap: 18px; }
 .st__links > * { pointer-events: auto; min-height: 36px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .st__links a { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }

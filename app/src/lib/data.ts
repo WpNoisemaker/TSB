@@ -272,10 +272,10 @@ export async function story(id: number): Promise<Story | null> {
 }
 
 /** Business stories, newest first, with like counts and whether this member liked or saved each one. */
-/** The videos that ship with the app in public/stories: their length and credits, and ?3 so phones drop older copies. Raise it when a file there changes. */
+/** The videos that ship with the app in public/stories: their length and credits, and ?4 so phones drop older copies. Raise it when a file there changes. */
 const shipped = (v: Video): Video => {
-  const own = (credits as Record<string, Pick<Video, 'credits' | 'footage'> & { seconds: number }>)[/^(?:https:\/\/[^/]+)?\/stories\/([\w-]+)\.mp4$/.exec(v.video_url)?.[1] || ''];
-  return own ? { ...v, video_url: `${v.video_url}?3`, image_url: v.image_url.replace(/^((?:https:\/\/[^/]+)?\/stories\/[\w-]+\.jpg)$/, '$1?3'), meta: { ...v.meta, seconds: own.seconds }, credits: own.credits, footage: own.footage } : v;
+  const own = (credits as Record<string, Pick<Video, 'credits' | 'excerpts' | 'footage'> & { seconds: number }>)[/^(?:https:\/\/[^/]+)?\/stories\/([\w-]+)\.mp4$/.exec(v.video_url)?.[1] || ''];
+  return own ? { ...v, video_url: `${v.video_url}?4`, image_url: v.image_url.replace(/^((?:https:\/\/[^/]+)?\/stories\/[\w-]+\.jpg)$/, '$1?4'), meta: { ...v.meta, seconds: own.seconds }, credits: own.credits, excerpts: own.excerpts, footage: own.footage } : v;
 };
 export async function videos(): Promise<Video[]> {
   if (!DEMO) return (await db.list<Video>('video_feed', { order: ['created_at', false], limit: 200 })).map(shipped);

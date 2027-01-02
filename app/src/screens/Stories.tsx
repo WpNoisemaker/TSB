@@ -74,6 +74,9 @@ const Note = ({ title, text, children }: { title: string; text: string; children
   <div className="st__note"><span className="logo">TSB<i /></span><p className="h2">{title}</p><p className="small">{text}</p>{children}</div>
 );
 
+const Links = ({ title, list }: { title: string; list?: { name: string; url: string }[] }) => (list?.length
+  ? <p className="st__cred"><b>{title}:</b> {list.map((f, n) => <span key={f.url}>{n > 0 && '; '}<a href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a></span>)}</p> : null);
+
 function Feed({ list, startId, change }: { list: Video[]; startId: number; change: (id: number, p: Partial<Video>) => void }) {
   const { toast } = useApp();
   const nav = useNavigate();
@@ -225,8 +228,11 @@ function Feed({ list, startId, change }: { list: Video[]; startId: number; chang
                   {(v.summary || v.credits) && (
                     <div className={open && on ? 'st__sum st__sum--open' : 'st__sum'}>
                       {v.summary}
-                      {open && on && v.credits && <p className="st__cred">{v.credits}</p>}
-                      {open && on && !!v.footage?.length && <p className="st__cred">Photo pages: {v.footage.map((f, n) => <span key={f.url}>{n > 0 && '; '}<a href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a></span>)}</p>}
+                      {open && on && <>
+                        <Links title="Interviews and podcasts" list={v.excerpts} />
+                        {v.credits && <p className="st__cred">{v.credits}</p>}
+                        <Links title="Photo pages" list={v.footage} />
+                      </>}
                     </div>
                   )}
                   <div className="st__links">
