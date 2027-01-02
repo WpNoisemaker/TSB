@@ -3,6 +3,7 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_ID, demoStore, demoCatalog, demoStories } from './demo';
 import { demoAdmin } from './demoAdmin';
+import credits from './storyCredits.json';
 import type { Catalog, Content, News, NewsStory, Story, Video } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -271,13 +272,17 @@ export async function story(id: number): Promise<Story | null> {
 }
 
 /** Business stories, newest first, with like counts and whether this member liked or saved each one. */
+/** The videos that ship with the app in public/stories: their length and credits, and ?3 so phones drop older copies. Raise it when a file there changes. */
+const shipped = (v: Video): Video => {
+  const own = (credits as Record<string, Pick<Video, 'credits' | 'footage'> & { seconds: number }>)[/^(?:https:\/\/[^/]+)?\/stories\/([\w-]+)\.mp4$/.exec(v.video_url)?.[1] || ''];
+  return own ? { ...v, video_url: `${v.video_url}?3`, image_url: v.image_url.replace(/^((?:https:\/\/[^/]+)?\/stories\/[\w-]+\.jpg)$/, '$1?3'), meta: { ...v.meta, seconds: own.seconds }, credits: own.credits, footage: own.footage } : v;
+};
 export async function videos(): Promise<Video[]> {
-  // ?2: the videos that ship with the app were made smaller, and phones keep the first copy for a week. Raise it when a file in public/stories changes.
-  if (!DEMO) return (await db.list<Video>('video_feed', { order: ['created_at', false], limit: 200 })).map((v) => ({ ...v, video_url: v.video_url.replace(/^(https:\/\/[^/]+\/stories\/[^?]+\.mp4)$/, '$1?2') }));
+  if (!DEMO) return (await db.list<Video>('video_feed', { order: ['created_at', false], limit: 200 })).map(shipped);
   const has = (table: string, id: number) => (demoStore[table] || []).some((r) => r.content_id === id);
   return (await db.list<Content & { likes?: number }>('content', { eq: { kind: 'video' }, order: ['created_at', false] }))
     .filter((c) => c.video_url && (c as { published?: boolean }).published !== false)
-    .map((c) => ({ id: c.id, title: c.title, summary: c.summary, image_url: c.image_url, video_url: c.video_url!, link: c.link, meta: c.meta, created_at: c.created_at, likes: has('content_likes', c.id) ? 1 : 0, liked: has('content_likes', c.id), saved: has('content_saves', c.id) }));
+    .map((c) => ({ id: c.id, title: c.title, summary: c.summary, image_url: c.image_url, video_url: c.video_url!, link: c.link, meta: c.meta, created_at: c.created_at, likes: has('content_likes', c.id) ? 1 : 0, liked: has('content_likes', c.id), saved: has('content_saves', c.id) })).map(shipped);
 }
 export const mark = (table: 'content_likes' | 'content_saves', content_id: number, on: boolean) =>
   on ? db.upsert(table, { content_id }) : db.remove(table, { content_id });

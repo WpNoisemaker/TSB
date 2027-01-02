@@ -210,7 +210,7 @@ function Feed({ list, startId, change }: { list: Video[]; startId: number; chang
           const on = i === at;
           return (
             <article className="st__s" key={v.id} aria-label={v.title} aria-posinset={i + 1} aria-setsize={list.length} inert={!on}>
-              <div className="st__frame">
+              <div className={open && on ? 'st__frame st__frame--open' : 'st__frame'}>
                 {v.image_url && <img className="st__cover" src={v.image_url} alt="" loading={Math.abs(i - at) < 2 ? 'eager' : 'lazy'} />}
                 <div className="st__v" ref={(el) => { slots.current[i] = el; }} />
                 <button className="st__tap" aria-label={paused ? 'Play' : 'Pause'} onClick={(e) => (e.detail === 0 ? toggle() : onTap(v))} />
@@ -222,9 +222,15 @@ function Feed({ list, startId, change }: { list: Video[]; startId: number; chang
                 <div className="st__cap">
                   <p className="k k--gold">{v.meta.topic || 'Business story'}</p>
                   <h2 className="st__t">{v.title}</h2>
-                  {v.summary && <p className={open && on ? 'st__sum st__sum--open' : 'st__sum'}>{v.summary}</p>}
+                  {(v.summary || v.credits) && (
+                    <div className={open && on ? 'st__sum st__sum--open' : 'st__sum'}>
+                      {v.summary}
+                      {open && on && v.credits && <p className="st__cred">{v.credits}</p>}
+                      {open && on && !!v.footage?.length && <p className="st__cred">Photo pages: {v.footage.map((f, n) => <span key={f.url}>{n > 0 && '; '}<a href={f.url} target="_blank" rel="noopener noreferrer">{f.name}</a></span>)}</p>}
+                    </div>
+                  )}
                   <div className="st__links">
-                    {v.summary.length > 80 && <button onClick={() => setOpen(!open)} aria-expanded={open && on}>{open && on ? 'Less' : 'More'}</button>}
+                    {(v.summary.length > 80 || v.credits) && <button onClick={() => setOpen(!open)} aria-expanded={open && on}>{open && on ? 'Less' : 'More'}</button>}
                     {/^https:\/\//.test(v.link) && <a href={v.link} target="_blank" rel="noopener noreferrer">Read more</a>}
                   </div>
                 </div>

@@ -1,0 +1,106 @@
+{
+ "paystack-200-dollars": {
+  "seconds": 141,
+  "credits": "Footage and photos: Freepik; Coverr; Stripe; IFC; Y Combinator; logos: Paystack, Stripe, Y Combinator. Brands belong to their owners; not affiliated with the companies shown. Stock people are illustrative. Original music. Narrated with an AI voice (Kokoro, Apache 2.0).",
+  "footage": []
+ },
+ "mpesa-wrong-use": {
+  "seconds": 128,
+  "credits": "Footage and photos: “Bringing internet to Africa”, VPRO (2015); “Kenya”, 1973, US National Archives; Rosenfeld Media, CC BY 2.0; Ivan Small, CC BY-SA 2.0; Coverr; Raidarmax, CC BY-SA 3.0; Realt0n12, CC BY-SA 3.0; Fiona Graham, CC BY-SA 2.0; Simionescu Victor, CC BY-SA 4.0. Brands belong to their owners; not affiliated with the companies shown. Stock people are illustrative. Original music. Narrated with an AI voice (Kokoro, Apache 2.0).",
+  "footage": [
+   {
+    "name": "Realt0n12, CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:M-Pesa_Kenyan_Kiosk.JPG"
+   },
+   {
+    "name": "Raidarmax, CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:An_M-Pesa_Payment_Till.JPG"
+   },
+   {
+    "name": "Fiona Graham, CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:M-PESA_mobile_money_and_Equity_agent,_Nairobi,_Kenya.jpg"
+   },
+   {
+    "name": "Rosenfeld Media, CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:M-Pesa_on_Nokia_1100_20120430.jpg"
+   },
+   {
+    "name": "Ivan Small, CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:M-Pesa_service_screen_on_a_feature_phone.jpg"
+   },
+   {
+    "name": "Simionescu Victor, CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Famous_merchant_in_Nairobi.jpg"
+   }
+  ]
+ },
+ "netflix-50-million-no": {
+  "seconds": 126,
+  "credits": "Footage and photos: Blockbuster Video advert, 1990s; Netflix advert, 2004; Blockbuster Video advert, 1980s; Marit & Toomas Hinnosaar, CC BY 2.0; Coverr; Blockbuster staff training film, 2000; re:publica from Germany, CC BY-SA 2.0; Gage Skidmore, CC BY-SA 3.0; Glen E. Ellman, CC BY-SA 4.0; UpdateNerd, CC0; Coasterlover1994, CC BY-SA 4.0. Brands belong to their owners; not affiliated with the companies shown. Stock people are illustrative. Original music. Narrated with an AI voice (Kokoro, Apache 2.0).",
+  "footage": [
+   {
+    "name": "re:publica from Germany, CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Re_publica_2015_-_Tag_1_(17381870955)_(cropped).jpg"
+   },
+   {
+    "name": "Gage Skidmore, CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Marc_Randolph_by_Gage_Skidmore.jpg"
+   },
+   {
+    "name": "Glen E. Ellman www.glenellman.com, CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:John_F_Antioco,_February_2022.jpg"
+   },
+   {
+    "name": "UpdateNerd, CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:The_Last_Blockbuster_storefront.jpg"
+   },
+   {
+    "name": "Coasterlover1994, CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Interior_of_last_Blockbuster_Video.jpg"
+   },
+   {
+    "name": "Marit & Toomas Hinnosaar, CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Netflix_envelope_(2655128664).jpg"
+   }
+  ]
+ },
+ "lego-nearly-disappeared": {
+  "seconds": 125,
+  "credits": "Footage and photos: LEGO advert, 1973 (Duke University Libraries); Benjamin D. Esham ( bdesham ), CC BY-SA 4.0; Father of Rathfelder, CC BY-SA 4.0; Legoland film, 1989; Coverr; Legoland Billund advert, 1999; User:Miaow Miaow, public domain; Steve Jurvetson from Los Altos, USA, CC BY 2.0; Simeon87, CC BY-SA 4.0; Hidden Isomorph, CC BY-SA 3.0; LEGO City advert, 2005; LEGO City advert, 2006; Andrzej Otrębski, CC BY-SA 4.0. Brands belong to their owners; not affiliated with the companies shown. Stock people are illustrative. Original music. Narrated with an AI voice (Kokoro, Apache 2.0).",
+  "footage": [
+   {
+    "name": "Father of Rathfelder, CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lego_in_1957.jpg"
+   },
+   {
+    "name": "Andrzej Otrębski, CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Billund_Lego_House_01.jpg"
+   },
+   {
+    "name": "Steve Jurvetson from Los Altos, USA, CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Breaking_the_Mold_(4037504971).jpg"
+   },
+   {
+    "name": "Benjamin D. Esham ( bdesham ), CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lego_bricks.jpg"
+   },
+   {
+    "name": "User:Miaow Miaow, Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Kladno_CZ_LEGO_factory_from_NE_007.jpg"
+   },
+   {
+    "name": "Hidden Isomorph, CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Jorgen_Knudstorp.JPG"
+   },
+   {
+    "name": "Simeon87, CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lego_Sets_In_Store_Leicester_Square_London_United_Kingdom.jpg"
+   }
+  ]
+ },
+ "airbnb-cereal": {
+  "seconds": 128,
+  "credits": "Footage and photos: Airbnb Newsroom; Coverr; Joe Gebbia, TED (2016); Obama O’s box, via OfficeChai; via OfficeChai; Wikimedia Commons. Brands belong to their owners; not affiliated with the companies shown. Stock people are illustrative. Original music. Narrated with an AI voice (Kokoro, Apache 2.0).",
+  "footage": []
+ }
+}
